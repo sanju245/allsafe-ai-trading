@@ -11,7 +11,10 @@ const nextConfig: NextConfig = {
         { key: "X-Content-Type-Options", value: "nosniff" },
         { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
       ],
-    }];
+    }, ...["/login", "/forgot-password", "/set-password", "/terminal", "/account", "/admin/:path*", "/chart/:path*", "/api/:path*"].map((source) => ({
+      source,
+      headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+    }))];
   },
   experimental: {
     agentUpgrade: "security",
