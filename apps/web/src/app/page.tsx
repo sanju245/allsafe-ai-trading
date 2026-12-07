@@ -12,6 +12,21 @@ export const metadata: Metadata = {
   twitter: { card: "summary", title, description },
 };
 
+const siteIdentity = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  "@id": "https://allsafe-ai-trading.vercel.app/#website",
+  url: "https://allsafe-ai-trading.vercel.app/",
+  name: "AllSafe AI Trading",
+  inLanguage: "en-IN",
+  description,
+};
+
 export default function Home() {
-  return <LandingPage />;
+  return (
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(siteIdentity).replace(/</g, "\\u003c") }} />
+      <LandingPage />
+    </>
+  );
 }
