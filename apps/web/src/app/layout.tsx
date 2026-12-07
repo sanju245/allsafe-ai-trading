@@ -11,9 +11,11 @@ const inter = localFont({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://allsafe-ai-trading.vercel.app"),
   title: "AllSafe AI Trading",
   description:
     "Rule-based market analysis for NIFTY 50 and BANK NIFTY. Educational analysis only; no order placement.",
+  openGraph: { siteName: "AllSafe AI Trading", type: "website", locale: "en_IN" },
 };
 
 export default function RootLayout({

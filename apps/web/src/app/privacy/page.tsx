@@ -1,7 +1,7 @@
 import Link from "next/link";
 import BrandLink from "@/components/BrandLink";
 
-export const metadata = { title: "Privacy · AllSafe AI Trading" };
+export const metadata = { title: "Privacy Policy | AllSafe AI Trading", description: "How AllSafe AI Trading handles account applications, authentication and personal information.", alternates: { canonical: "/privacy" } };
 
 export default function PrivacyPage() {
   return (

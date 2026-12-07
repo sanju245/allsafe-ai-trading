@@ -95,10 +95,10 @@ function LandingPage() {
             <div className="landing-hero-inner">
               <div>
                 <p className="as-kicker">NIFTY 50 · BANK NIFTY</p>
-                <h1>NSE index charts. <span>Every 15 minutes.</span></h1>
+                <h1>Nifty 50 &amp; Bank Nifty analysis. <span>15-minute NSE charts.</span></h1>
               </div>
               <div>
-                <p className="landing-hero-copy">Review completed candles, see where Buy and Sell signals appeared, and check when the feed last updated.</p>
+                <p className="landing-hero-copy">Review completed 15-minute NSE index candles, see where Buy and Sell signals appeared, and check market-data freshness. AllSafe provides read-only educational analysis, not broker order execution.</p>
                 <Link href="/what-we-done" className="as-link mt-3 inline-flex min-h-11 items-center text-sm font-semibold">Explore how the analysis works <span className="ml-2" aria-hidden="true">↗</span></Link>
               </div>
             </div>
