@@ -133,6 +133,15 @@ function LandingPage() {
           </div>
         </section>
 
+        <section className="as-container landing-section">
+          <h2>Learn to read NSE index charts</h2>
+          <p className="mt-3 text-sm leading-relaxed text-ui-muted">Explore educational guides to completed candles, index comparisons and data freshness.</p>
+          <div className="mt-5 flex flex-wrap gap-4">
+            <Link className="as-link font-semibold" href="/nifty-50-bank-nifty-charts">Nifty 50 and Bank Nifty chart guide</Link>
+            <Link className="as-link font-semibold" href="/candlestick-chart-guide">How to read candlestick charts</Link>
+          </div>
+        </section>
+
         <section id="features" className="as-container landing-section">
           <h2>What you’ll see in the terminal</h2>
           <div className="landing-features mt-6">

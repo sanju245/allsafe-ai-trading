@@ -11,6 +11,7 @@ const inter = localFont({
 });
 
 export const metadata: Metadata = {
+  verification: { google: "620b2AH584A-iArzdWVcMRkCUsJFDKEl2kzfEoGyUAI" },
   metadataBase: new URL("https://allsafe-ai-trading.vercel.app"),
   title: "AllSafe AI Trading",
   description:
