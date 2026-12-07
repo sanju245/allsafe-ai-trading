@@ -1,0 +1,5 @@
+# OpenSEO is a developer-only integration, not a trading runtime dependency.
+# Authentication is local to Codex. Never commit tokens or API keys.
+[mcp_servers.openseo]
+url = "https://app.openseo.so/mcp"
+enabled = true
