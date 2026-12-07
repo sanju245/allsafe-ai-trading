@@ -2,6 +2,14 @@
 
 A read-only Indian index market-analysis and decision-support application for NIFTY 50 and BANK NIFTY. The API does not place broker orders or trade autonomously.
 
+## Official website and educational resources
+
+- [AllSafe AI Trading — official website](https://allsafe-ai-trading.vercel.app/)
+- [Nifty 50 and Bank Nifty candlestick chart guide](https://allsafe-ai-trading.vercel.app/nifty-50-bank-nifty-charts)
+- [How to read 15-minute candlestick charts](https://allsafe-ai-trading.vercel.app/candlestick-chart-guide)
+
+The public guides explain index charts and completed candles for educational purposes. The authenticated terminal is not publicly indexed.
+
 ## Application routes
 
 | Route | Purpose | Access |
