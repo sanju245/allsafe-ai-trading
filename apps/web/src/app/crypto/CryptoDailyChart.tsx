@@ -22,22 +22,38 @@ export default function CryptoDailyChart({candles,trades,title="Cryptocurrency c
   const dialog=useRef<HTMLDialogElement>(null),opener=useRef<HTMLButtonElement>(null),closeButton=useRef<HTMLButtonElement>(null);
   const titleId=useId();
   const [expanded,setExpanded]=useState(false);
+  const previousOverflow=useRef<string|null>(null);
   const last=trades?.at(-1);
+  function unlockScroll(){
+    if(previousOverflow.current!==null){
+      document.body.style.overflow=previousOverflow.current;
+      previousOverflow.current=null;
+    }
+  }
   useEffect(()=>{
-    if(!expanded)return;
-    const old=document.body.style.overflow;
-    document.body.style.overflow="hidden";
-    closeButton.current?.focus();
-    return()=>{document.body.style.overflow=old;};
+    if(expanded)closeButton.current?.focus();
   },[expanded]);
+  useEffect(()=>()=>{if(previousOverflow.current!==null){document.body.style.overflow=previousOverflow.current;previousOverflow.current=null;}},[]);
   function open(){
     const node=dialog.current;if(!node||node.open)return;
     // A native top-layer dialog works even when the mobile browser disallows the Fullscreen API.
     node.showModal();
+    previousOverflow.current=document.body.style.overflow;
+    document.body.style.overflow="hidden";
     setExpanded(true);
   }
-  function close(){dialog.current?.close();}
-  function onClose(){setExpanded(false);opener.current?.focus();}
+  function close(){
+    unlockScroll();
+    dialog.current?.close();
+    setExpanded(false);
+    opener.current?.focus();
+  }
+  function onClose(){
+    if(dialog.current?.open)return;
+    unlockScroll();
+    setExpanded(false);
+    opener.current?.focus();
+  }
   return <>
     <div className="mt-4 flex justify-end">
       <button ref={opener} type="button" className="as-button as-button--quiet" aria-haspopup="dialog" aria-expanded={expanded} onClick={open}>

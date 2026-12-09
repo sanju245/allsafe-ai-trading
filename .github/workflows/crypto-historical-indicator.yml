@@ -66,6 +66,7 @@ jobs:
               await regularDialog.getByRole('button',{name:'Exit full screen'}).click();
               await regularDialog.waitFor({state:'hidden'});
               assert.equal(await page.evaluate(()=>document.body.style.overflow),'');
+              await page.waitForFunction(()=>document.activeElement?.textContent?.includes('Full screen'));
               await page.getByRole('button',{name:'Load historical indicator replay'}).click();
               await page.getByText('Historical replay loaded',{exact:true}).waitFor();
               await page.getByRole('img',{name:'Historical simulated indicator candlestick chart'}).locator('canvas').first().waitFor({state:'visible'});
