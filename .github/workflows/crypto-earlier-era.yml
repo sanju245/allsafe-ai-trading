@@ -1,0 +1,33 @@
+name: Frozen crypto strategy earlier-era audit
+on:
+  push:
+    branches: [feature/crypto-independent-era-audit]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Require only crypto research files changed
+        run: |
+          python - <<'PY'
+          import subprocess
+          paths=subprocess.check_output(["git","diff","--name-only","3b47c5bd01834c0004835fea9d44f0906b6b60bc","HEAD"],text=True).splitlines()
+          assert set(paths)=={"apps/api/scripts/audit_crypto_earlier_eras.py",".github/workflows/crypto-earlier-era.yml"},paths
+          print("Crypto-only audit confirmed")
+          PY
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: PYTHONPATH=apps/api python apps/api/tests/test_crypto_cross_market.py
+      - run: python apps/api/scripts/audit_crypto_earlier_eras.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: crypto-earlier-era-evidence
+          path: crypto-earlier-era-report.json
