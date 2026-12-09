@@ -6,8 +6,7 @@ A decision can only learn from outcomes closed strictly before its bar.
 from collections import deque
 from heapq import heappush, heappop
 from math import sqrt
-from statistics import fmean
-from app.indicators.crypto_regime import SYMBOLS, HOLD, STEP, simulate, metrics
+from app.indicators.crypto_regime import SYMBOLS, HOLD, metrics
 
 VERSION="adaptive-confidence-v1"
 WINDOW=80
@@ -26,6 +25,24 @@ def confidence(values):
     return {"samples":n,"shrunk_win":win,"shrunk_net":net,
             "accept":n>=MIN_LABELS and win>=MIN_WIN and net>=MIN_SHRUNK_NET}
 
+def shadow_outcome(bars,sig):
+    """Return an observed outcome even if the full holding window is not yet available."""
+    i=sig.index
+    if i+1>=len(bars): return None
+    entry=bars[i+1].open
+    if sig.side*(entry-sig.stop)<=0 or sig.side*(sig.target-entry)<=0: return None
+    for j in range(i+1,min(i+HOLD+1,len(bars))):
+        b=bars[j]
+        stop_hit=b.low<=sig.stop if sig.side==1 else b.high>=sig.stop
+        target_hit=b.high>=sig.target if sig.side==1 else b.low<=sig.target
+        if stop_hit:
+            price=min(b.open,sig.stop) if sig.side==1 else max(b.open,sig.stop)
+        elif target_hit: price=sig.target
+        elif j==i+HOLD: price=b.close
+        else: continue
+        return j,sig.side*(price/entry-1)-STRESS_BPS/10000
+    return None
+
 def filter_candidates(history, base_signals):
     accepted={s:[] for s in SYMBOLS}
     outcomes={1:deque(maxlen=WINDOW),-1:deque(maxlen=WINDOW)}
@@ -42,14 +59,11 @@ def filter_candidates(history, base_signals):
         bars=history[s]
         # Evaluate each shadow signal independently, not merely executed trades.
         # Scheduling a future label is safe: it is unavailable until its exit bar.
-        if i+HOLD<len(bars):
-            trade=simulate(bars,[sig],i,i+HOLD+1,STRESS_BPS)
-            if trade:
-                t=trade[0]
-                exit_idx=i+(t["exit_time"]-bars[i].time)//STEP
-                if exit_idx<=i: raise ValueError("Invalid shadow exit")
-                heappush(pending,(exit_idx,seq,sig.side,t["net"]))
-                seq+=1
+        outcome=shadow_outcome(bars,sig)
+        if outcome is not None:
+            exit_idx,net=outcome
+            heappush(pending,(exit_idx,seq,sig.side,net))
+            seq+=1
     return accepted,decisions
 
 def report_metrics(trades):

@@ -1,6 +1,6 @@
 import unittest
-from app.indicators.crypto_regime import SYMBOLS,STEP,HOLD,Bar,Signal
-from app.indicators.crypto_adaptive_confidence import confidence,filter_candidates
+from app.indicators.crypto_regime import SYMBOLS,STEP,HOLD,Bar,Signal,simulate
+from app.indicators.crypto_adaptive_confidence import confidence,filter_candidates,shadow_outcome
 class AdaptiveTests(unittest.TestCase):
     def test_no_small_sample(self):
         self.assertFalse(confidence([.1]*29)["accept"])
@@ -18,10 +18,17 @@ class AdaptiveTests(unittest.TestCase):
         cut=100
         sub={s:b[:cut] for s,b in history.items()}
         ss={s:[x for x in sigs[s] if x.index<cut] for s in SYMBOLS}
-        # The simulator requires a complete max holding window for a shadow label.
-        # Compare away from the truncated end; no future data may change decisions.
         _,short=filter_candidates(sub,ss)
-        self.assertEqual([d for d in decisions if d["index"]<cut-HOLD],[d for d in short if d["index"]<cut-HOLD])
+        self.assertEqual([d for d in decisions if d["index"]<cut],short)
+    def test_shadow_parity_and_early_exit(self):
+        bars=[Bar(i*STEP,100,105,99,104,100) for i in range(HOLD+2)]
+        sig=Signal(0,1,100,98,104)
+        outcome=shadow_outcome(bars[:2],sig)
+        self.assertEqual(outcome[0],1)
+        self.assertAlmostEqual(outcome[1],simulate(bars,[sig],0,len(bars),40)[0]["net"])
+        flat=[Bar(i*STEP,100,101,99,100,100) for i in range(HOLD+1)]
+        self.assertIsNone(shadow_outcome(flat[:2],sig))
+        self.assertEqual(shadow_outcome(flat,sig)[0],HOLD)
     def test_stress_expectancy(self):
         self.assertFalse(confidence([.001]*80)["accept"])
         self.assertFalse(confidence([.01]*35+[-.03]*45)["accept"])
