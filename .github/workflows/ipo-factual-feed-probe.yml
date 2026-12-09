@@ -12,7 +12,7 @@ jobs:
       - run: |
           python - <<'PY'
           import urllib.request,json
-          for url in ['https://theipolist.in/data/ipos.json','https://ipos.markets/api/v1/subscription/index.json']:
+          for url in ['https://www.xflot.com/api/public/market/ipos','https://ipos.markets/data/issues_index.json']:
             try:
               with urllib.request.urlopen(url,timeout=20) as r:
                 print('HTTP',url,r.status,r.headers.get('content-type'))
