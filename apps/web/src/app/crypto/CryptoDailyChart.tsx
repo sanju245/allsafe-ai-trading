@@ -1,9 +1,10 @@
 "use client";
-import {useEffect,useRef} from "react";
+import {useEffect,useRef,useState,useId} from "react";
 import {createChart,CandlestickSeries,ColorType,createSeriesMarkers,type UTCTimestamp} from "lightweight-charts";
 import type {DailyCandle} from "./cryptoDaily";
 import type {HistoricalTrade} from "./cryptoHistorical";
-export default function CryptoDailyChart({candles,trades}:{candles:DailyCandle[];trades?:HistoricalTrade[]}){
+type ChartProps={candles:DailyCandle[];trades?:HistoricalTrade[];title?:string};
+function ChartCanvas({candles,trades,expanded=false}:ChartProps&{expanded?:boolean}){
   const host=useRef<HTMLDivElement>(null);
   useEffect(()=>{
     if(!host.current)return;
@@ -13,5 +14,53 @@ export default function CryptoDailyChart({candles,trades}:{candles:DailyCandle[]
     if(trades?.length)createSeriesMarkers(series,trades.map(t=>({time:t.entryTime as UTCTimestamp,position:t.side==="BUY"?"belowBar" as const:"aboveBar" as const,color:t.side==="BUY"?"#16a34a":"#ef4444",shape:t.side==="BUY"?"arrowUp" as const:"arrowDown" as const,text:"Historical "+t.side})));
     chart.timeScale().fitContent();return()=>chart.remove();
   },[candles,trades]);
-  return <div ref={host} aria-label={trades?"Historical simulated indicator candlestick chart":"Interactive daily USD candlestick chart"} role="img" className="mt-4 h-[360px] w-full overflow-hidden rounded-lg sm:h-[460px]"/>;
+  return <div ref={host} aria-label={trades?"Historical simulated indicator candlestick chart":"Interactive daily USD candlestick chart"} role="img" className={expanded?"h-full min-h-0 w-full overflow-hidden":"mt-4 h-[360px] w-full overflow-hidden rounded-lg sm:h-[460px]"}/>;
+}
+
+const fmt=(n:number)=>n.toLocaleString("en-US",{maximumFractionDigits:8});
+export default function CryptoDailyChart({candles,trades,title="Cryptocurrency chart"}:ChartProps){
+  const dialog=useRef<HTMLDialogElement>(null),opener=useRef<HTMLButtonElement>(null),closeButton=useRef<HTMLButtonElement>(null);
+  const titleId=useId();
+  const [expanded,setExpanded]=useState(false);
+  const last=trades?.at(-1);
+  useEffect(()=>{
+    if(!expanded)return;
+    const old=document.body.style.overflow;
+    document.body.style.overflow="hidden";
+    closeButton.current?.focus();
+    return()=>{document.body.style.overflow=old;};
+  },[expanded]);
+  function open(){
+    const node=dialog.current;if(!node||node.open)return;
+    // A native top-layer dialog works even when the mobile browser disallows the Fullscreen API.
+    node.showModal();
+    setExpanded(true);
+  }
+  function close(){dialog.current?.close();}
+  function onClose(){setExpanded(false);opener.current?.focus();}
+  return <>
+    <div className="mt-4 flex justify-end">
+      <button ref={opener} type="button" className="as-button as-button--quiet" aria-haspopup="dialog" aria-expanded={expanded} onClick={open}>
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg>
+        Full screen
+      </button>
+    </div>
+    <ChartCanvas candles={candles} trades={trades}/>
+    <dialog ref={dialog} aria-labelledby={titleId} onClose={onClose} onCancel={e=>{e.preventDefault();close();}}
+      className="fixed inset-0 m-0 max-h-none max-w-none border-0 bg-[#101827] p-0 text-[#e2e8f0] backdrop:bg-black/80"
+      style={{width:"100vw",height:"100dvh"}}>
+      {expanded&&<div className="flex h-full min-h-0 flex-col overflow-hidden" style={{paddingTop:"env(safe-area-inset-top)",paddingRight:"env(safe-area-inset-right)",paddingBottom:"env(safe-area-inset-bottom)",paddingLeft:"env(safe-area-inset-left)"}}>
+        <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-700 p-3">
+          <div><h2 id={titleId} className="text-sm font-bold sm:text-lg">{title}</h2><p className="text-xs text-slate-300">{trades?"Historical simulated trades only · Daily USD":"Daily USD · CoinLore · Not real-time"}</p></div>
+          <button ref={closeButton} type="button" className="as-button as-button--quiet" onClick={close}>Exit full screen</button>
+        </header>
+        {trades&&<div className="shrink-0 border-b border-slate-700 px-3 py-2 text-xs text-slate-200">
+          {last?<><p className="font-semibold">Last closed simulation · {last.side} · {new Date(last.exitTime*1000).toISOString().slice(0,10)} UTC</p>
+            <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1"><span>Entry ${fmt(last.entry)}</span><span>Stop ${fmt(last.stop)}</span><span>Target ${fmt(last.target)}</span><span>Exit ${fmt(last.exit)}</span></div></>:<p>No completed historical trades.</p>}
+          <p className="mt-1 text-slate-400">Not a current trading signal.</p>
+        </div>}
+        <div className="relative min-h-0 flex-1"><ChartCanvas candles={candles} trades={trades} expanded/></div>
+      </div>}
+    </dialog>
+  </>;
 }

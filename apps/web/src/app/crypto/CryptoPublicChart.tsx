@@ -28,7 +28,7 @@ export default function CryptoPublicChart(){
       <a href={"https://www.tradingview.com/symbols/"+symbol+"USDT/"} target="_blank" rel="noopener noreferrer" className="as-link text-sm">Open intraday chart on TradingView</a>
     </div>
     <p role="status" className="mt-3 text-sm text-ui-muted">{status}</p>
-    {active?<><p className="mt-2 text-2xl font-bold">${active.candles.at(-1)!.close.toLocaleString("en-US",{maximumFractionDigits:8})}</p><p className="text-xs text-ui-muted">Last completed daily candle · {new Date(active.candles.at(-1)!.time*1000).toISOString().slice(0,10)} UTC</p><CryptoDailyChart key={symbol} candles={active.candles}/></>:<button type="button" className="as-button mt-4" onClick={()=>{setStatus("Loading daily history…");retry(x=>x+1);}}>Retry daily chart</button>}
+    {active?<><p className="mt-2 text-2xl font-bold">${active.candles.at(-1)!.close.toLocaleString("en-US",{maximumFractionDigits:8})}</p><p className="text-xs text-ui-muted">Last completed daily candle · {new Date(active.candles.at(-1)!.time*1000).toISOString().slice(0,10)} UTC</p><CryptoDailyChart key={symbol} candles={active.candles} title={coin.name+" / USD"}/></>:<button type="button" className="as-button mt-4" onClick={()=>{setStatus("Loading daily history…");retry(x=>x+1);}}>Retry daily chart</button>}
     <p className="mt-3 text-xs text-ui-muted">Daily USD data provided by <a className="as-link" href="https://www.coinlore.com/cryptocurrency-data-api" target="_blank" rel="noopener noreferrer">CoinLore</a>. Not real-time or 15-minute candles. Intraday charts open on TradingView. No data from this display is used for signal generation.</p>
   </section>;
 }
