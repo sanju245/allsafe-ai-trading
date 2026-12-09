@@ -1,0 +1,37 @@
+name: Crypto market preview checks
+on:
+  push:
+    branches: [feature/crypto-market-preview]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run typecheck
+      - run: npm run build
+      - name: Verify all five upstream feeds
+        run: |
+          node --input-type=module <<'JS'
+          for (const symbol of ['BTCUSDT','ETHUSDT','BNBUSDT','XRPUSDT','SOLUSDT']) {
+            const r = await fetch('https://data-api.binance.vision/api/v3/klines?interval=15m&limit=97&symbol='+symbol, {signal: AbortSignal.timeout(10000)});
+            if (!r.ok) throw Error(symbol + ' HTTP ' + r.status);
+            const bars = await r.json();
+            if (!Array.isArray(bars) || bars.length !== 97) throw Error(symbol + ' missing history');
+            console.log(symbol, bars.length, 'candles');
+          }
+          JS

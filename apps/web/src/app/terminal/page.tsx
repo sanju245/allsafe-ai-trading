@@ -1,3 +1,4 @@
+import Link from "next/link";
 import ApiStatus from "@/components/ApiStatus";
 import LiveMarketDashboard from "@/components/LiveMarketDashboard";
 import Upstox15mHistory from "@/components/Upstox15mHistory";
@@ -15,6 +16,7 @@ export default function Home() {
             <p className="as-subtitle mt-2 text-sm">Follow NIFTY 50 and BANK NIFTY and open either full chart for details.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <Link href="/terminal/crypto" className="as-button as-button--quiet">Crypto market preview</Link>
             <ApiStatus />
           </div>
         </div>
