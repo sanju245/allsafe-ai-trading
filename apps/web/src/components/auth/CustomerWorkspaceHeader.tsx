@@ -21,6 +21,7 @@ export default function CustomerWorkspaceHeader({
         <Link href="/terminal" aria-current={pathname === "/terminal" ? "page" : undefined} className="workspace-item"><WorkspaceIcon name="dashboard" /> Dashboard</Link>
         <Link href="/chart/NIFTY50" aria-current={pathname === "/chart/NIFTY50" ? "page" : undefined} className="workspace-item"><WorkspaceIcon name="chart" /> NIFTY 50 chart</Link>
         <Link href="/chart/BANKNIFTY" aria-current={pathname === "/chart/BANKNIFTY" ? "page" : undefined} className="workspace-item"><WorkspaceIcon name="chart" /> BANK NIFTY chart</Link>
+        <Link href="/terminal/crypto" aria-current={pathname === "/terminal/crypto" ? "page" : undefined} className="workspace-item"><WorkspaceIcon name="chart" /> Cryptocurrency</Link>
         <Link href="/account" aria-current={pathname === "/account" ? "page" : undefined} className="workspace-item"><WorkspaceIcon name="account" /> Account</Link>
         {isAdmin && <Link href="/admin" className="workspace-item"><WorkspaceIcon name="shield" /> Admin portal</Link>}
       </nav>

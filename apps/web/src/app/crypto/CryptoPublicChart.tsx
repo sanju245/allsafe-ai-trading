@@ -2,10 +2,13 @@
 import {useEffect,useMemo,useState} from "react";
 import {COINS,type Coin,type DailyCandle} from "./cryptoDaily";
 import CryptoDailyChart from "./CryptoDailyChart";
+import {useAuth} from "@/components/auth/AuthProvider";
 import {historicalTrades,validateHistory,type History} from "./cryptoHistorical";
 const fmt=(v:number)=>v.toLocaleString("en-US",{maximumFractionDigits:8});
 const date=(t:number)=>new Date(t*1000).toISOString().slice(0,10);
 export default function CryptoPublicChart(){
+  const {session,signOut}=useAuth();
+  const token=session?.access_token;
   const [symbol,setSymbol]=useState<Coin>("BTC");
   const [history,setHistory]=useState<Partial<History>>({});
   const [loading,setLoading]=useState(true);
@@ -13,13 +16,15 @@ export default function CryptoPublicChart(){
   const [show,setShow]=useState(true);
   const coin=COINS.find(c=>c.symbol===symbol)!;
   useEffect(()=>{
+    if(!token)return;
     let alive=true;let controller:AbortController|null=null;let running=false;
     async function refresh(){
       if(running||!alive)return;
       running=true;controller=new AbortController();
       const signal=controller.signal,now=Date.now()/1000;
       const results=await Promise.allSettled(COINS.map(async c=>{
-        const r=await fetch("/api/crypto-daily?symbol="+c.symbol,{signal,cache:"no-store"});
+        const r=await fetch("/api/crypto-daily?symbol="+c.symbol,{signal,cache:"no-store",headers:{Authorization:"Bearer "+token}});
+        if(r.status===401||r.status===403){if(alive)void signOut();throw Error("Customer access denied");}
         if(!r.ok)throw Error("Market data unavailable");
         return [c.symbol,validateHistory(await r.json(),c.symbol,now,2)] as const;
       }));
@@ -35,7 +40,7 @@ export default function CryptoPublicChart(){
     const onVisible=()=>{if(document.visibilityState==="visible")void refresh();};
     document.addEventListener("visibilitychange",onVisible);
     return()=>{alive=false;controller?.abort();window.clearInterval(timer);document.removeEventListener("visibilitychange",onVisible);};
-  },[revision]);
+  },[revision,token,signOut]);
   const candles=history[symbol];
   const result=useMemo(()=>{
     if(!COINS.every(c=>history[c.symbol]&&history[c.symbol]!.length>60))return null;

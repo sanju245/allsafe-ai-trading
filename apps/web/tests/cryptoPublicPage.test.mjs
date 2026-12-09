@@ -10,7 +10,7 @@ const {CRYPTO_MARKETS,cryptoWidgetHtml}=mod.exports;
 test("five supported symbols and official widget branding",()=>{assert.equal(CRYPTO_MARKETS.length,5);for(const m of CRYPTO_MARKETS){const h=cryptoWidgetHtml(m.symbol);assert.ok(h.includes(m.symbol));assert.ok(h.includes("embed-widget-advanced-chart.js"));assert.ok(h.includes("Chart by TradingView"));}});
 test("reject arbitrary symbols and markup injection",()=>{for(const s of ["NSE:NIFTY","</script><script>alert(1)</script>","BTCUSDT"])assert.throws(()=>cryptoWidgetHtml(s));});
 test("no embedded external scripts; intraday charts link out",()=>{const s=read("../src/app/crypto/CryptoPublicChart.tsx");assert.doesNotMatch(s,/<iframe|srcDoc|<script/);assert.match(s,/Open intraday chart on TradingView/);});
-test("no public trade signal values or market-data extraction",()=>{const s=read("../src/app/crypto/page.tsx");assert.match(s,/SIGNALS UNDER VALIDATION/);assert.match(s,/Not available/);assert.doesNotMatch(s,/api\/crypto-market|fetch\(/);});
+test("no public trade signal values or market-data extraction",()=>{const s=read("../src/app/terminal/crypto/page.tsx");assert.match(s,/SIGNALS UNDER VALIDATION/);assert.match(s,/Not available/);assert.doesNotMatch(s,/api\/crypto-market|fetch\(/);});
 
 const daily={exports:{}};
 vm.runInNewContext(ts.transpileModule(read("../src/app/crypto/cryptoDaily.ts"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:daily.exports,module:daily});
@@ -22,3 +22,5 @@ test("reject stale gaps, future and malformed rows",()=>{for(const raw of [{a:ro
 test("directory coin identity is checked",()=>{assert.equal(findCoinId({data:[{symbol:"BTC",name:"Bitcoin",id:"90"}]},"BTC"),"90");assert.throws(()=>findCoinId({data:[{symbol:"BTC",name:"Fake",id:"1"}]},"BTC"));});
 
 test("CoinLore BNB canonical provider name",()=>{assert.equal(findCoinId({data:[{symbol:"BNB",name:"Binance Coin",id:"2710"}]},"BNB"),"2710");});
+
+test("crypto portal uses customer access gate and legacy URL redirects",()=>{const p=read("../src/app/terminal/crypto/page.tsx");assert.match(p,/DashboardAccessGate signInDestination="\/terminal\/crypto"/);assert.match(p,/index: false, follow: false/);assert.match(read("../src/app/crypto/page.tsx"),/redirect\("\/terminal\/crypto"\)/);assert.match(read("../src/components/auth/CustomerWorkspaceHeader.tsx"),/href="\/terminal\/crypto"/);assert.match(read("../src/lib/customerNavigation.ts"),/"\/terminal\/crypto"/);assert.doesNotMatch(read("../src/components/landing/LandingPage.tsx"),/href="\/crypto"/);});
