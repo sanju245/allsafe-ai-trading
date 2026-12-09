@@ -1,0 +1,16 @@
+"use client";
+import {useMemo,useState} from "react";
+import type {IPO} from "./facts";
+const money=(v:number|null)=>v===null?"—":new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:2}).format(v);
+const fmt=(v:string|null)=>v?new Intl.DateTimeFormat("en-IN",{dateStyle:"medium",timeZone:"UTC"}).format(new Date(v)):"—";
+const stamp=(v:string|null)=>v?new Intl.DateTimeFormat("en-IN",{dateStyle:"short",timeStyle:"short",timeZone:"Asia/Kolkata"}).format(new Date(v)):"Not supplied";
+export default function FactsTable({rows,now}:{rows:IPO[];now:number}){
+ const [search,setSearch]=useState(""),[board,setBoard]=useState("All"),[status,setStatus]=useState("All");
+ const filtered=useMemo(()=>rows.filter(r=>r.name.toLowerCase().includes(search.trim().toLowerCase())&&(board==="All"||r.board===board)&&(status==="All"||r.status===status)).sort((a,b)=>{const rank={OPEN:0,UPCOMING:1,CLOSED:2,LISTED:3};return rank[a.status]-rank[b.status]||String(b.openDate??"").localeCompare(a.openDate??"");}),[rows,search,board,status]);
+ return <div className="mt-4">
+ <div className="grid gap-3 sm:grid-cols-3"><label className="text-sm">Search IPO<input className="as-field mt-1 w-full" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Company name"/></label><label className="text-sm">Market<select className="as-field mt-1 w-full" value={board} onChange={e=>setBoard(e.target.value)}>{["All","MAINBOARD","SME"].map(v=><option key={v}>{v}</option>)}</select></label><label className="text-sm">Status<select className="as-field mt-1 w-full" value={status} onChange={e=>setStatus(e.target.value)}>{["All","OPEN","UPCOMING","CLOSED","LISTED"].map(v=><option key={v}>{v}</option>)}</select></label></div>
+ <p role="status" className="mt-3 text-sm text-ui-muted">{filtered.length} IPOs shown · Reported data, not live exchange prices.</p>
+ <div className="mt-3 overflow-x-auto" tabIndex={0} role="region" aria-label="IPO factual data table"><table className="w-full min-w-[1000px] text-left text-sm"><thead><tr className="border-b border-ui-border">{["IPO name","Market","Reported status","Price band","Open / close","Listing date","Subscription","GMP","Actual listing gain","Source record update (IST)"].map(v=><th scope="col" key={v} className="p-3">{v}</th>)}</tr></thead><tbody>{filtered.map(r=>{const stale=!r.updatedAt||now-Date.parse(r.updatedAt)>36*3600000;return <tr key={r.id} className="border-b border-ui-border"><th scope="row" className="p-3 font-semibold">{r.name}</th><td className="p-3">{r.board}</td><td className="p-3">{r.status}{r.conflict&&<span className="block text-xs text-ui-muted">Source dates/status conflict</span>}</td><td className="p-3">{money(r.priceMin)}{r.priceMax!==r.priceMin?" – "+money(r.priceMax):""}</td><td className="p-3">{fmt(r.openDate)} / {fmt(r.closeDate)}</td><td className="p-3">{fmt(r.listingDate)}</td><td className="p-3">{r.subscription===null?"—":r.subscription.toFixed(2)+"×"}{stale&&r.subscription!==null?<span className="block text-xs">Record age uncertain or delayed</span>:null}</td><td className="p-3 text-ui-muted">Not published</td><td className="p-3">{r.listingGain===null?"—":r.listingGain.toFixed(2)+"%"}</td><td className="p-3">{stamp(r.updatedAt)}</td></tr>})}</tbody></table></div>
+ {!filtered.length&&<p className="mt-3 text-sm">No matching IPOs.</p>}
+ </div>;
+}

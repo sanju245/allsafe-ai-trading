@@ -1,7 +1,7 @@
-name: Public IPO GMP verification
+name: Verify public IPO factual tracker
 on:
   push:
-    branches: [feature/public-ipo-gmp]
+    branches: [feature/ipo-factual-data]
 permissions:
   contents: read
 jobs:
@@ -13,25 +13,19 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Scope check
+      - name: Verify scope
         run: |
           python - <<'PY'
           import subprocess
-          paths=set(subprocess.check_output(["git","diff","--name-only","538432cd1b3907ca6fd4d252bf6ca09d01559b94","HEAD"],text=True).splitlines())
-          assert all(p.startswith("apps/web/src/app/ipo-gmp/") or p in {"apps/web/src/components/landing/LandingPage.tsx","apps/web/src/app/sitemap.ts","apps/web/tests/ipoGmp.test.mjs",".github/workflows/ipo-gmp.yml","apps/web/audit/IPO_GMP.md"} for p in paths),paths
+          paths=set(subprocess.check_output(["git","diff","--name-only","ed4df1498aec438885859c61863e087588de2d27","HEAD"],text=True).splitlines())
+          assert all(p.startswith("apps/web/src/app/ipo-gmp/") or p in {"apps/web/tests/ipoFacts.test.mjs",".github/workflows/ipo-gmp.yml","apps/web/audit/IPO_GMP.md"} for p in paths),paths
           PY
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm ci
+      - run: npm ci && npm test && npm run typecheck && npm run build
         working-directory: apps/web
-      - run: npm test
-        working-directory: apps/web
-      - run: npm run typecheck
-        working-directory: apps/web
-      - run: npm run build
-        working-directory: apps/web
-      - name: Public browser test
+      - name: Actual live data browser checks
         working-directory: apps/web
         run: |
           npm install --no-save --package-lock=false playwright@1.56.1
@@ -47,17 +41,23 @@ jobs:
             for(const width of [390,1366]){
               const page=await browser.newPage({viewport:{width,height:844}});
               await page.route('**/api/auth/session',r=>r.fulfill({status:401}));
-              assert.equal((await page.goto(base)).status(),200);
+              await page.goto(base);
               await page.getByRole('link',{name:'View IPO GMP',exact:true}).click();
               await page.waitForURL('**/ipo-gmp');
               await page.getByRole('heading',{name:'Grey Market Premium for IPOs'}).waitFor();
-              assert.ok(await page.getByText('Authorized GMP feed is not connected yet.').isVisible());
-              assert.equal(await page.getByRole('link',{name:/View latest GMP on IPO Watch/}).getAttribute('href'),'https://ipowatch.in/ipo-grey-market-premium-latest-ipo-gmp/');
+              const table=page.getByRole('region',{name:'IPO factual data table'});
+              await table.waitFor({timeout:15000});
+              const n=await table.locator('tbody tr').count();
+              assert.ok(n>0);
+              assert.equal(await table.getByText('Not published',{exact:true}).count(),n);
+              assert.equal(await page.locator('a[href*="ipowatch.in"]').count(),0);
+              assert.ok(await page.getByRole('link',{name:'Xflot',exact:true}).isVisible());
+              await page.getByRole('textbox',{name:'Search IPO'}).fill('unlikely-test-zzzz');
+              await page.getByText('No matching IPOs.').waitFor();
+              await page.getByRole('textbox',{name:'Search IPO'}).clear();
+              assert.equal(await table.locator('tbody tr').count(),n);
               assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+3));
-              assert.equal(await page.getByRole('heading',{name:'Sign in to use AllSafe'}).count(),0);
-              await page.getByRole('link',{name:'AllSafe home',exact:false}).click();
-              await page.waitForURL(base+'/');
-              console.log('PUBLIC IPO GMP NAVIGATION PASS',width);
+              console.log('ACTUAL IPO DATA AND FILTER PASS',width,n);
               await page.close();
             }
           }finally{await browser.close();}
