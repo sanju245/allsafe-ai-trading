@@ -1,0 +1,24 @@
+name: Crypto slower-timeframe research
+on:
+  push:
+    branches: [feature/crypto-regime-research]
+permissions:
+  contents: read
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: PYTHONPATH=apps/api python apps/api/tests/test_crypto_regime.py
+      - run: python apps/api/scripts/audit_crypto_regime.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: crypto-regime-research
+          path: crypto-regime-report.json
