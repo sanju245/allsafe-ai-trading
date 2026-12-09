@@ -9,7 +9,7 @@ const daily=load("cryptoDaily.ts",()=>{throw Error("unexpected import")});
 const {historicalTrades,validateHistory}=load("cryptoHistorical.ts",()=>daily);
 const now=Date.now()/1000,h={};
 for(const c of daily.COINS){
- const r=await fetch("http://localhost:3100/api/crypto-daily?symbol="+c.symbol);
+ const r=await fetch("http://localhost:3100/api/crypto-daily?symbol="+c.symbol,{headers:{Authorization:"Bearer crypto-ci-active"}});
  assert.equal(r.status,200,c.symbol);
  h[c.symbol]=validateHistory(await r.json(),c.symbol,now);
  await new Promise(r=>setTimeout(r,1100));

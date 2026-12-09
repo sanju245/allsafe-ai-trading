@@ -1,4 +1,4 @@
-const CUSTOMER_DESTINATIONS = new Set(["/account", "/terminal"]);
+const CUSTOMER_DESTINATIONS = new Set(["/account", "/terminal", "/terminal/crypto"]);
 const CHART_DESTINATIONS = new Set(["/chart/NIFTY50", "/chart/BANKNIFTY"]);
 
 export function chartDestination(path: string, provider?: string | null, days?: string | null): string {
