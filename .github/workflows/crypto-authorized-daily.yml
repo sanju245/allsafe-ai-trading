@@ -24,6 +24,7 @@ jobs:
           assert paths and all(p.startswith("apps/crypto_research/") or p==".github/workflows/crypto-authorized-daily.yml" for p in paths),paths
           PY
       - run: python apps/crypto_research/test_daily_research.py
+      - run: python apps/crypto_research/test_release_gate.py
       - run: python apps/crypto_research/daily_research.py
       - uses: actions/upload-artifact@v4
         if: always()
