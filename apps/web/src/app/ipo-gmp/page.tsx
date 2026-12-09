@@ -3,7 +3,8 @@ import Link from "next/link";
 import GmpTable from "./GmpTable";
 import {IPO_WATCH_URL,authorizedFeedUrl,validateSnapshot,isStale,type Snapshot} from "./model";
 export const metadata:Metadata={title:"Grey Market Premium for IPOs | AllSafe AI Trading",description:"Public Indian IPO grey market premium tracker. Understand unofficial GMP, issue prices and estimated listing gains. No login required.",alternates:{canonical:"/ipo-gmp"},openGraph:{title:"Grey Market Premium for IPOs",description:"Public IPO GMP research and estimates.",url:"/ipo-gmp",type:"website"}};
-export const dynamic="force-dynamic";
+// Render freshness at request time, but retain the explicit daily data-cache TTL.
+export const revalidate=0;
 async function getFeed():Promise<{snapshot:Snapshot|null;state:"unconfigured"|"unavailable"|"stale"|"ready"}>{
  const url=authorizedFeedUrl(process.env.IPO_GMP_REPUBLICATION_APPROVED,process.env.IPO_GMP_FEED_URL);
  if(!url)return {snapshot:null,state:"unconfigured"};
