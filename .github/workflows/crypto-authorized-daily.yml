@@ -12,6 +12,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -19,7 +20,7 @@ jobs:
         run: |
           python - <<'PY'
           import subprocess
-          paths=subprocess.check_output(["git","diff-tree","--no-commit-id","--name-only","-r","HEAD"],text=True).splitlines()
+          paths=subprocess.check_output(["git","diff","--name-only","de069355448bb5d84a05abeca625de881fc3f9f8","HEAD"],text=True).splitlines()
           assert paths and all(p.startswith("apps/crypto_research/") or p==".github/workflows/crypto-authorized-daily.yml" for p in paths),paths
           PY
       - run: python apps/crypto_research/test_daily_research.py
