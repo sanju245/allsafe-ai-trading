@@ -1,7 +1,7 @@
-name: Crypto historical indicator integration
+name: Crypto visible historical markers
 on:
   push:
-    branches: [feature/crypto-historical-indicator-chart]
+    branches: [feature/crypto-visible-historical-markers]
 permissions:
   contents: read
 jobs:
@@ -17,7 +17,7 @@ jobs:
         run: |
           python - <<'PY'
           import subprocess
-          paths=subprocess.check_output(["git","diff","--name-only","de069355448bb5d84a05abeca625de881fc3f9f8","HEAD"],text=True).splitlines()
+          paths=subprocess.check_output(["git","diff","--name-only","5bd6999bedf6703f42e12e81a0978c8c9edfffcc","HEAD"],text=True).splitlines()
           assert paths and all(p.startswith("apps/web/src/app/crypto/") or p=="apps/web/tests/cryptoHistorical.test.mjs" or p==".github/workflows/crypto-historical-indicator.yml" for p in paths),paths
           print("All non-crypto files unchanged")
           PY
@@ -66,37 +66,30 @@ jobs:
                 await route.fulfill({json:{symbol,source:'CoinLore',interval:'1d',currency:'USD',candles}});
               });
               assert.equal((await page.goto(url,{waitUntil:'domcontentloaded'})).status(),200);
-              await page.getByRole('img',{name:'Interactive daily USD candlestick chart'}).locator('canvas').first().waitFor({state:'visible'});
-              await page.getByRole('button',{name:'Full screen',exact:true}).click();
-              const regularDialog=page.getByRole('dialog');
-              await regularDialog.waitFor({state:'visible'});
-              await regularDialog.locator('canvas').first().waitFor({state:'visible'});
-              const box=await regularDialog.boundingBox();
-              assert.ok(box&&box.width>=width-2&&box.height>=842,'Dialog does not fill viewport');
-              await regularDialog.getByRole('button',{name:'Exit full screen'}).click();
-              await regularDialog.waitFor({state:'hidden'});
-              assert.equal(await page.evaluate(()=>document.body.style.overflow),'');
-              await page.waitForFunction(()=>document.activeElement?.textContent?.includes('Full screen'));
-              await page.getByRole('button',{name:'Load historical indicator replay'}).click();
-              await page.getByText('Historical replay loaded',{exact:true}).waitFor();
+              await page.getByText('Historical BUY/SELL markers loaded',{exact:true}).waitFor();
               await page.getByRole('img',{name:'Historical simulated indicator candlestick chart'}).locator('canvas').first().waitFor({state:'visible'});
               await page.getByRole('heading',{name:/Last closed historical example/}).waitFor();
-              await page.getByRole('button',{name:'ETH history'}).click();
-              await page.getByRole('region',{name:'Historical indicator research'}).getByRole('button',{name:'Full screen',exact:true}).click();
-              const historyDialog=page.getByRole('dialog');
-              await historyDialog.waitFor({state:'visible'});
-              await historyDialog.locator('canvas').first().waitFor({state:'visible'});
-              assert.ok(await historyDialog.getByText('Not a current trading signal.',{exact:true}).isVisible());
-              assert.ok(await historyDialog.getByText(/^Last closed simulation/).isVisible());
+              assert.equal(await page.getByRole('checkbox',{name:'Show historical BUY/SELL'}).isChecked(),true);
+              await page.getByRole('button',{name:'Full screen',exact:true}).click();
+              const dialog=page.getByRole('dialog');
+              await dialog.waitFor({state:'visible'});
+              await dialog.locator('canvas').first().waitFor({state:'visible'});
+              const box=await dialog.boundingBox();
+              assert.ok(box&&box.width>=width-2&&box.height>=842);
+              assert.ok(await dialog.getByText('Not a current trading signal.',{exact:true}).isVisible());
               await page.keyboard.press('Escape');
-              await historyDialog.waitFor({state:'hidden'});
+              await dialog.waitFor({state:'hidden'});
               assert.equal(await page.evaluate(()=>document.body.style.overflow),'');
-              console.log('FULL SCREEN REGULAR AND HISTORICAL PASS',width);
-              assert.ok(await page.getByText('Historical stop',{exact:true}).isVisible());
+              await page.getByRole('button',{name:'Ethereum',exact:true}).click();
+              await page.getByRole('heading',{name:'Ethereum / USD',exact:true}).waitFor();
+              await page.getByRole('heading',{name:/Last closed historical example/}).waitFor();
+              await page.getByRole('checkbox',{name:'Show historical BUY/SELL'}).uncheck();
+              await page.getByRole('img',{name:'Interactive daily USD candlestick chart'}).locator('canvas').first().waitFor({state:'visible'});
+              assert.equal(await page.getByRole('heading',{name:/Last closed historical example/}).count(),0);
+              await page.getByRole('checkbox',{name:'Show historical BUY/SELL'}).check();
+              await page.getByRole('heading',{name:/Last closed historical example/}).waitFor();
               assert.equal(await page.getByText('Not available',{exact:true}).count(),4);
-              await page.getByRole('button',{name:'Close historical replay'}).click();
-              assert.equal(await page.getByRole('img',{name:'Historical simulated indicator candlestick chart'}).count(),0);
-              console.log('Historical research integration PASS',width);
+              console.log('DEFAULT HISTORICAL OVERLAY PASS',width);
               await page.close();
             }
           }finally{await browser.close();}
