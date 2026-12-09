@@ -1,0 +1,16 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import vm from "node:vm";
+import test from "node:test";
+import ts from "typescript";
+const source = fs.readFileSync(new URL("../src/lib/cryptoMarket.ts", import.meta.url), "utf8");
+const compiled = ts.transpileModule(source, {compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+const mod = {exports:{}};
+vm.runInNewContext(compiled,{exports:mod.exports,module:mod});
+const {isCryptoSymbol,parseCryptoCandles,INTERVAL_MS} = mod.exports;
+const t=INTERVAL_MS*10000;
+const row=(time)=>[time,"100","110","90","105","12",time+INTERVAL_MS-1];
+test("only the five fixed markets are accepted",()=>{for(const s of ["BTCUSDT","ETHUSDT","BNBUSDT","XRPUSDT","SOLUSDT"]) assert.ok(isCryptoSymbol(s));assert.equal(isCryptoSymbol("BTCUSDT&limit=999"),false);});
+test("completed and forming candles remain separate; no trading signals",()=>{const x=parseCryptoCandles([row(t-2*INTERVAL_MS),row(t-INTERVAL_MS),row(t)],"BTCUSDT",t+5);assert.equal(x.candles.length,2);assert.equal(x.forming.time,t);assert.equal(x.signals,"UNDER_VALIDATION");});
+test("closed-only data allowed but forming unavailable",()=>{const x=parseCryptoCandles([row(t-2*INTERVAL_MS),row(t-INTERVAL_MS)],"ETHUSDT",t);assert.equal(x.forming,null);});
+test("reject missing, stale, duplicate, future or malformed candles",()=>{for(const rows of [[],[row(t-3*INTERVAL_MS),row(t-2*INTERVAL_MS)],[row(t-2*INTERVAL_MS),row(t)],[row(t-INTERVAL_MS),row(t-INTERVAL_MS)],[row(t),row(t+INTERVAL_MS)],[row(t-INTERVAL_MS),[t,"100","95","90","105","12",t+INTERVAL_MS-1]],[row(t-INTERVAL_MS),[t,"100","110","90","105","",t+INTERVAL_MS-1]]])assert.throws(()=>parseCryptoCandles(rows,"BTCUSDT",t));});
