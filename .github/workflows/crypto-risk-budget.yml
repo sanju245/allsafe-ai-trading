@@ -1,0 +1,31 @@
+name: Crypto risk-budget research
+on:
+  push:
+    branches: [feature/crypto-risk-budget-research]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Crypto-only isolation
+        run: |
+          python - <<'PY'
+          import subprocess
+          paths=set(subprocess.check_output(["git","diff","--name-only","305f3ea0fe630f4edf4c7cefbdf007d1461c3a67","HEAD"],text=True).splitlines())
+          assert paths=={"apps/crypto_research/risk_budget.py","apps/crypto_research/test_risk_budget.py","apps/crypto_research/RISK_BUDGET.md",".github/workflows/crypto-risk-budget.yml"},paths
+          PY
+      - run: python apps/crypto_research/test_risk_budget.py
+      - run: python apps/crypto_research/risk_budget.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: crypto-risk-budget-report
+          path: crypto-risk-budget-report.json
