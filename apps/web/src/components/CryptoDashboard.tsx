@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import CryptoChart from "@/components/CryptoChart";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { CRYPTO_SYMBOLS, type CryptoSymbol, type CryptoSnapshot } from "@/lib/cryptoMarket";
 
@@ -11,6 +12,7 @@ export default function CryptoDashboard() {
   const { session, profile } = useAuth();
   const token = session?.access_token;
   const isAdmin = profile?.role === "admin" && profile.status === "active";
+  const [provider, setProvider] = useState<"binance" | "bybit">("binance");
   const [symbol, setSymbol] = useState<CryptoSymbol>("BTCUSDT");
   const [snapshot, setSnapshot] = useState<CryptoSnapshot | null>(null);
   const [status, setStatus] = useState("Connecting to market data…");
@@ -22,10 +24,10 @@ export default function CryptoDashboard() {
     async function refresh() {
       controller = new AbortController();
       try {
-        const response = await fetch("/api/crypto-market?symbol=" + symbol, { cache: "no-store", signal: controller.signal, headers: { Authorization: "Bearer " + token } });
+        const response = await fetch("/api/crypto-market?" + new URLSearchParams({ symbol, provider }), { cache: "no-store", signal: controller.signal, headers: { Authorization: "Bearer " + token } });
         if (!response.ok) throw new Error("Market data unavailable");
         const data: CryptoSnapshot = await response.json();
-        if (data.symbol !== symbol || !data.candles.length || data.signals !== "UNDER_VALIDATION") throw new Error("Unexpected market data");
+        if (data.symbol !== symbol || data.source !== (provider === "bybit" ? "Bybit spot" : "Binance spot") || !data.candles.length || data.signals !== "UNDER_VALIDATION") throw new Error("Unexpected market data");
         if (!stopped) {
           setSnapshot(data);
           setStatus("Market data received");
@@ -38,13 +40,9 @@ export default function CryptoDashboard() {
     }
     void refresh();
     return () => { stopped = true; controller?.abort(); if (timer) clearTimeout(timer); };
-  }, [symbol, token, isAdmin]);
+  }, [symbol, provider, token, isAdmin]);
   if (!isAdmin) return <main className="as-container py-6"><p role="status">Cryptocurrency research is currently restricted to administrators.</p><Link href="/terminal" className="as-link">Return to dashboard</Link></main>;
-  const active = snapshot?.symbol === symbol ? snapshot : null;
-  const bars = active?.candles.slice(-64) ?? [];
-  const low = bars.length ? Math.min(...bars.map(b => b.low)) : 0;
-  const high = bars.length ? Math.max(...bars.map(b => b.high)) : 1;
-  const scale = (price: number) => 12 + (high - price) / Math.max(high - low, Number.EPSILON) * 176;
+  const active = snapshot?.symbol === symbol && snapshot.source === (provider === "bybit" ? "Bybit spot" : "Binance spot") ? snapshot : null;
   const latest = active?.candles.at(-1);
   return (
     <main className="as-container py-6 sm:pb-9">
@@ -52,6 +50,13 @@ export default function CryptoDashboard() {
       <p className="as-kicker mt-5">CRYPTO · 24/7 MARKET</p>
       <h1 className="as-title mt-2">Cryptocurrency dashboard</h1>
       <p className="mt-2 text-sm text-ui-muted">Administrator-only research preview. BUY and SELL signals are not available to customers.</p>
+      <div className="mt-5 flex items-center gap-3">
+        <label htmlFor="crypto-provider" className="text-sm font-semibold">Market-data source</label>
+        <select id="crypto-provider" className="as-inset rounded-lg p-2 text-sm" value={provider} onChange={event => { const value = event.target.value; if (value === "binance" || value === "bybit") { setSnapshot(null); setStatus("Connecting to market data…"); setProvider(value); } }}>
+          <option value="binance">Binance spot</option>
+          <option value="bybit">Bybit spot (research)</option>
+        </select>
+      </div>
       <div className="mt-5 flex flex-wrap gap-2" aria-label="Choose cryptocurrency">
         {CRYPTO_SYMBOLS.map(s => <button key={s} type="button" aria-pressed={symbol === s} className={"as-button " + (symbol === s ? "as-button--primary" : "as-button--quiet")} onClick={() => { if (s !== symbol) { setSnapshot(null); setStatus("Connecting to market data…"); setSymbol(s); } }}>{names[s]}</button>)}
       </div>
@@ -64,9 +69,7 @@ export default function CryptoDashboard() {
           <p className="mt-4 text-sm text-ui-muted">Latest completed 15-minute candle close (USDT)</p>
           <p className="mt-1 text-3xl font-bold">{format(latest.close)}</p>
           <p className="mt-2 text-xs text-ui-muted">Candle closed: {new Date(latest.time + 900_000).toISOString()} UTC · Retrieved: {new Date(active.retrievedAt).toISOString()} · {active.source} · 30-second refresh</p>
-          <svg viewBox="0 0 640 200" role="img" aria-label="Most recent completed 15-minute candlestick chart" className="mt-5 w-full">
-            {bars.map((b,i) => { const x = (i + .5) * 640 / bars.length; const color = b.close >= b.open ? "#16a34a" : "#ef4444"; return <g key={b.time}><line x1={x} x2={x} y1={scale(b.high)} y2={scale(b.low)} stroke={color}/><rect x={x-3} y={Math.min(scale(b.open),scale(b.close))} width={6} height={Math.max(1, Math.abs(scale(b.open)-scale(b.close)))} fill={color}/></g>; })}
-          </svg>
+          <CryptoChart key={provider + symbol} candles={active.candles} />
           <p className="text-xs text-ui-muted">Completed candles only. {active.forming ? "Forming candle reference: " + format(active.forming.close) + " USDT (not a confirmed close)." : "Forming candle unavailable."}</p>
         </> : <p className="my-10 text-sm text-ui-muted">No current price is displayed until validated candle data arrives.</p>}
       </section>

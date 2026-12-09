@@ -7,10 +7,15 @@ const source = fs.readFileSync(new URL("../src/lib/cryptoMarket.ts", import.meta
 const compiled = ts.transpileModule(source, {compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 const mod = {exports:{}};
 vm.runInNewContext(compiled,{exports:mod.exports,module:mod});
-const {isCryptoSymbol,parseCryptoCandles,INTERVAL_MS} = mod.exports;
+const {isCryptoSymbol,parseCryptoCandles,parseBybitCandles,INTERVAL_MS} = mod.exports;
 const t=INTERVAL_MS*10000;
 const row=(time)=>[time,"100","110","90","105","12",time+INTERVAL_MS-1];
 test("only the five fixed markets are accepted",()=>{for(const s of ["BTCUSDT","ETHUSDT","BNBUSDT","XRPUSDT","SOLUSDT"]) assert.ok(isCryptoSymbol(s));assert.equal(isCryptoSymbol("BTCUSDT&limit=999"),false);});
 test("completed and forming candles remain separate; no trading signals",()=>{const x=parseCryptoCandles([row(t-2*INTERVAL_MS),row(t-INTERVAL_MS),row(t)],"BTCUSDT",t+5);assert.equal(x.candles.length,2);assert.equal(x.forming.time,t);assert.equal(x.signals,"UNDER_VALIDATION");});
 test("closed-only data allowed but forming unavailable",()=>{const x=parseCryptoCandles([row(t-2*INTERVAL_MS),row(t-INTERVAL_MS)],"ETHUSDT",t);assert.equal(x.forming,null);});
 test("reject missing, stale, duplicate, future or malformed candles",()=>{for(const rows of [[],[row(t-3*INTERVAL_MS),row(t-2*INTERVAL_MS)],[row(t-2*INTERVAL_MS),row(t)],[row(t-INTERVAL_MS),row(t-INTERVAL_MS)],[row(t),row(t+INTERVAL_MS)],[row(t-INTERVAL_MS),[t,"100","95","90","105","12",t+INTERVAL_MS-1]],[row(t-INTERVAL_MS),[t,"100","110","90","105","",t+INTERVAL_MS-1]]])assert.throws(()=>parseCryptoCandles(rows,"BTCUSDT",t));});
+
+const bybitRow=(time)=>[String(time),"100","110","90","105","12","1260"];
+const bybit=(rows,symbol="BTCUSDT")=>({retCode:0,result:{symbol,category:"spot",list:rows}});
+test("Bybit reverse-chronological spot candles normalized and labelled",()=>{const v=parseBybitCandles(bybit([bybitRow(t),bybitRow(t-INTERVAL_MS),bybitRow(t-2*INTERVAL_MS)]),"BTCUSDT",t+1);assert.equal(v.candles[0].time,t-2*INTERVAL_MS);assert.equal(v.forming.time,t);assert.equal(v.source,"Bybit spot");});
+test("Bybit rejects mismatched symbol, error envelope, gaps and duplicate candles",()=>{for(const raw of [bybit([bybitRow(t),bybitRow(t-INTERVAL_MS)],"ETHUSDT"),{retCode:10001},bybit([bybitRow(t),bybitRow(t-2*INTERVAL_MS)]),bybit([bybitRow(t),bybitRow(t)])])assert.throws(()=>parseBybitCandles(raw,"BTCUSDT",t));});

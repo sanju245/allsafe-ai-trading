@@ -35,3 +35,15 @@ jobs:
             console.log(symbol, bars.length, 'candles');
           }
           JS
+      - name: Probe alternate Bybit feed (record regional access failures)
+        run: |
+          node --input-type=module <<'JS'
+          for (const symbol of ['BTCUSDT','ETHUSDT','BNBUSDT','XRPUSDT','SOLUSDT']) {
+            try {
+              const r = await fetch('https://api.bybit.com/v5/market/kline?category=spot&interval=15&limit=97&symbol='+symbol,{signal:AbortSignal.timeout(10000)});
+              if (!r.ok) { console.log('BYBIT',symbol,'HTTP',r.status); continue; }
+              const data = await r.json();
+              console.log('BYBIT',symbol,'retCode',data.retCode,'candles',data.result?.list?.length ?? 0);
+            } catch (e) { console.log('BYBIT',symbol,'unavailable',String(e)); }
+          }
+          JS
