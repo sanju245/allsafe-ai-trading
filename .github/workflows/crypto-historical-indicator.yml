@@ -1,0 +1,103 @@
+name: Crypto historical indicator integration
+on:
+  push:
+    branches: [feature/crypto-historical-indicator-chart]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify crypto-only changes
+        run: |
+          python - <<'PY'
+          import subprocess
+          paths=subprocess.check_output(["git","diff","--name-only","de069355448bb5d84a05abeca625de881fc3f9f8","HEAD"],text=True).splitlines()
+          assert paths and all(p.startswith("apps/web/src/app/crypto/") or p=="apps/web/tests/cryptoHistorical.test.mjs" or p==".github/workflows/crypto-historical-indicator.yml" for p in paths),paths
+          print("All non-crypto files unchanged")
+          PY
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci
+        working-directory: apps/web
+      - run: npm test
+        working-directory: apps/web
+      - run: npm run typecheck
+        working-directory: apps/web
+      - run: npm run build
+        working-directory: apps/web
+      - name: Real daily data parity with frozen Python research
+        working-directory: apps/web
+        run: |
+          mkdir -p /tmp/crypto-parity
+          git show 28cf9612e9033afccd3fd76234a525d6d88b4f57:apps/crypto_research/daily_research.py > /tmp/crypto-parity/daily_research.py
+          npm run start -- --port 3100 > /tmp/crypto-parity-server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://localhost:3100/crypto >/dev/null && break; sleep 1; done
+          node src/app/crypto/verifyHistoricalParity.mjs
+      - name: Historical replay browser integration
+        working-directory: apps/web
+        run: |
+          npm install --no-save --package-lock=false playwright@1.56.1
+          npx playwright install chromium
+          npm run start -- --port 3101 > /tmp/crypto-history-server.log 2>&1 &
+          node --input-type=module <<'JS'
+          import {chromium} from 'playwright';
+          import assert from 'node:assert/strict';
+          const url='http://localhost:3101/crypto';
+          for(let i=0;i<30;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,1000));}
+          const browser=await chromium.launch({headless:true});
+          try{
+            for(const width of [390,1366]){
+              const page=await browser.newPage({viewport:{width,height:844}});
+              const day=86400,end=Math.floor(Date.now()/1000/day)*day;
+              await page.route('**/api/crypto-daily?symbol=*',async route=>{
+                const symbol=new URL(route.request().url()).searchParams.get('symbol');
+                const candles=Array.from({length:180},(_,i)=>{const close=200+i*.35+(i%12===6?-4:i%12===7?4:0);return {time:end-(180-i)*day,open:close,high:close+2,low:close-2,close,volume:100};});
+                await route.fulfill({json:{symbol,source:'CoinLore',interval:'1d',currency:'USD',candles}});
+              });
+              assert.equal((await page.goto(url,{waitUntil:'domcontentloaded'})).status(),200);
+              await page.getByRole('img',{name:'Interactive daily USD candlestick chart'}).locator('canvas').first().waitFor({state:'visible'});
+              await page.getByRole('button',{name:'Full screen',exact:true}).click();
+              const regularDialog=page.getByRole('dialog');
+              await regularDialog.waitFor({state:'visible'});
+              await regularDialog.locator('canvas').first().waitFor({state:'visible'});
+              const box=await regularDialog.boundingBox();
+              assert.ok(box&&box.width>=width-2&&box.height>=842,'Dialog does not fill viewport');
+              await regularDialog.getByRole('button',{name:'Exit full screen'}).click();
+              await regularDialog.waitFor({state:'hidden'});
+              assert.equal(await page.evaluate(()=>document.body.style.overflow),'');
+              await page.waitForFunction(()=>document.activeElement?.textContent?.includes('Full screen'));
+              await page.getByRole('button',{name:'Load historical indicator replay'}).click();
+              await page.getByText('Historical replay loaded',{exact:true}).waitFor();
+              await page.getByRole('img',{name:'Historical simulated indicator candlestick chart'}).locator('canvas').first().waitFor({state:'visible'});
+              await page.getByRole('heading',{name:/Last closed historical example/}).waitFor();
+              await page.getByRole('button',{name:'ETH history'}).click();
+              await page.getByRole('region',{name:'Historical indicator research'}).getByRole('button',{name:'Full screen',exact:true}).click();
+              const historyDialog=page.getByRole('dialog');
+              await historyDialog.waitFor({state:'visible'});
+              await historyDialog.locator('canvas').first().waitFor({state:'visible'});
+              assert.ok(await historyDialog.getByText('Not a current trading signal.',{exact:true}).isVisible());
+              assert.ok(await historyDialog.getByText(/^Last closed simulation/).isVisible());
+              await page.keyboard.press('Escape');
+              await historyDialog.waitFor({state:'hidden'});
+              assert.equal(await page.evaluate(()=>document.body.style.overflow),'');
+              console.log('FULL SCREEN REGULAR AND HISTORICAL PASS',width);
+              assert.ok(await page.getByText('Historical stop',{exact:true}).isVisible());
+              assert.equal(await page.getByText('Not available',{exact:true}).count(),4);
+              await page.getByRole('button',{name:'Close historical replay'}).click();
+              assert.equal(await page.getByRole('img',{name:'Historical simulated indicator candlestick chart'}).count(),0);
+              console.log('Historical research integration PASS',width);
+              await page.close();
+            }
+          }finally{await browser.close();}
+          JS
