@@ -25,7 +25,7 @@ export function parseDaily(raw:unknown,nowSeconds:number):DailyCandle[]{
 export function findCoinId(raw:unknown,symbol:Coin):string{
   const rows=(raw as {data?:unknown})?.data;
   if(!Array.isArray(rows))throw Error("Invalid coin directory");
-  const name=COINS.find(c=>c.symbol===symbol)!.name;
+  const name=symbol==="BNB"?"Binance Coin":COINS.find(c=>c.symbol===symbol)!.name;
   const matches=rows.filter(r=>r?.symbol===symbol&&r?.name===name&&typeof r.id==="string"&&/^\d{1,12}$/.test(r.id));
   if(matches.length!==1)throw Error("Coin identity unavailable");
   return matches[0].id;

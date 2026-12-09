@@ -20,3 +20,5 @@ const row=t=>[t,10,12,9,11,100];
 test("sort daily USD candles, exclude forming candle",()=>{const x=parseDaily({b:row(DAY*19999),a:row(DAY*19998),c:row(DAY*20000)},now);assert.equal(x.length,2);assert.equal(x[0].time,DAY*19998);});
 test("reject stale gaps, future and malformed rows",()=>{for(const raw of [{a:row(DAY*19995),b:row(DAY*19994)},{a:row(DAY*19999),b:row(DAY*19997)},{a:row(DAY*19999),b:row(DAY*20001)},{a:row(DAY*19999),b:[DAY*19998,10,9,8,11,100]}])assert.throws(()=>parseDaily(raw,now));});
 test("directory coin identity is checked",()=>{assert.equal(findCoinId({data:[{symbol:"BTC",name:"Bitcoin",id:"90"}]},"BTC"),"90");assert.throws(()=>findCoinId({data:[{symbol:"BTC",name:"Fake",id:"1"}]},"BTC"));});
+
+test("CoinLore BNB canonical provider name",()=>{assert.equal(findCoinId({data:[{symbol:"BNB",name:"Binance Coin",id:"2710"}]},"BNB"),"2710");});
