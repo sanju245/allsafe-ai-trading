@@ -1,28 +1,67 @@
-"""Historical robustness audit of the frozen, unchanged cross-market candidate.
-This period was not used in the previous documented 2024–2026 evaluations.
-It is historical only; no claim of prospective or independent third-party proof.
-"""
-import sys,json
+"""Additional historical robustness audit, no parameter tuning or missing-bar imputation."""
+import sys,json,math,time
 from pathlib import Path
 from datetime import datetime,UTC
+from urllib.parse import urlencode
+from urllib.request import urlopen
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from app.indicators.crypto_regime import SYMBOLS,STEP,WARM,fetch_bars
-from app.indicators.crypto_cross_market import VERSION,candidates,evaluate
+from app.indicators.crypto_regime import SYMBOLS,STEP,WARM,BASE,Bar,simulate,metrics
+from app.indicators.crypto_cross_market import VERSION,candidates
 def ms(s):return int(datetime.fromisoformat(s).replace(tzinfo=UTC).timestamp()*1000)
 START=ms("2021-06-12")
 END=ms("2024-06-12")
+def fetch_sparse(symbol,start,end):
+    result={};cursor=start
+    while cursor<end:
+        url=BASE+"?"+urlencode(dict(symbol=symbol,interval="4h",startTime=cursor,endTime=end-1,limit=1000))
+        for attempt in range(3):
+            try:
+                with urlopen(url,timeout=20) as r:rows=json.load(r)
+                break
+            except Exception:
+                if attempt==2:raise
+                time.sleep(2**attempt)
+        if not isinstance(rows,list):raise ValueError("Invalid response")
+        if not rows:break
+        for row in rows:
+            t=int(row[0]);o,h,l,c,v=map(float,row[1:6])
+            if t<cursor or t>=end or t%STEP or int(row[6])!=t+STEP-1 or t in result:raise ValueError("Duplicate, unordered or malformed timestamps")
+            if not all(math.isfinite(x) for x in (o,h,l,c,v)) or not 0<l<=min(o,c)<=max(o,c)<=h or v<0:raise ValueError("Invalid OHLCV")
+            result[t]=Bar(t,o,h,l,c,v);cursor=t+STEP
+    return result
 def gate(a,b):
     return a["n"]>=50 and min(a["buy_n"],a["sell_n"])>=10 and (a["profit_factor"] or 0)>=1.25 and (a["mean_net_pct"] or 0)>0 and (b["mean_net_pct"] or 0)>0
 def main():
-    history={s:fetch_bars(s,START-WARM*STEP,END) for s in SYMBOLS}
-    signals=candidates(history)
+    begin=START-WARM*STEP
+    maps={s:fetch_sparse(s,begin,END) for s in SYMBOLS}
+    common=sorted(set.intersection(*(set(m) for m in maps.values())))
+    segments=[]
+    for t in common:
+        if not segments or t!=segments[-1][-1]+STEP:segments.append([])
+        segments[-1].append(t)
+    batches=[]
+    for segment in segments:
+        if len(segment)<=WARM:continue
+        h={s:[maps[s][t] for t in segment] for s in SYMBOLS}
+        batches.append((segment,h,candidates(h)))
+    if not batches:raise ValueError("No sufficient contiguous common data")
     periods={}
     for year in (2021,2022,2023):
         start=ms(f"{year}-06-12");end=ms(f"{year+1}-06-12")
-        a=WARM+(start-START)//STEP;b=WARM+(end-START)//STEP
-        normal=evaluate(history,signals,a,b,20);stress=evaluate(history,signals,a,b,40)
-        periods[str(year)]={s:{"normal":normal[s],"stress":stress[s],"gate":gate(normal[s]["all"],stress[s]["all"])} for s in SYMBOLS}
-    report={"version":VERSION,"start":"2021-06-12","end_exclusive":"2024-06-12","periods":periods,"live_release":False,"note":"Frozen cross-market-v1 unchanged. Prior documented backtests used 2024–2026; these earlier eras are additional historical diagnostics only. No actual order fills or funding."}
+        trades={s:{20:[],40:[]} for s in SYMBOLS};usable=0
+        for seg,h,sigs in batches:
+            lo=max(WARM,0,(start-seg[0])//STEP);hi=min(len(seg),(end-seg[0])//STEP)
+            if hi<=lo:continue
+            usable+=hi-lo
+            for s in SYMBOLS:
+                for cost in (20,40):
+                    trades[s][cost].extend(simulate(h[s],sigs[s],lo,hi,cost))
+        out={}
+        for s in SYMBOLS:
+            n=metrics(trades[s][20]);stress=metrics(trades[s][40])
+            out[s]={"normal":n,"stress":stress,"gate":gate(n,stress) and usable/((end-start)//STEP)>=.95}
+        periods[str(year)]={"usable_bars":usable,"expected_bars":(end-start)//STEP,"results":out}
+    report={"version":VERSION,"start":"2021-06-12","end_exclusive":"2024-06-12","source":"Binance spot 4h","missing_by_coin":{s:(END-begin)//STEP-len(m) for s,m in maps.items()},"common_segments":len(segments),"usable_segments":len(batches),"periods":periods,"live_release":False,"note":"No imputation. Gaps split segments, reset warmup and prevent trades spanning missing bars. Additional earlier eras are historical diagnostics only; no funding or real fills."}
     Path("crypto-earlier-era-report.json").write_text(json.dumps(report,indent=2)+"\n")
     print(json.dumps(report,indent=2));return 0
 if __name__=="__main__":raise SystemExit(main())
