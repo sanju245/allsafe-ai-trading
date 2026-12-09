@@ -1,0 +1,29 @@
+name: Customer login service diagnostic
+on:
+  push:
+    branches: [diagnostics/customer-login-20261210]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Check production authentication endpoint without a real account
+        run: |
+          python - <<'PY'
+          import urllib.request,urllib.error,json
+          origin="https://allsafe-ai-trading.vercel.app"
+          for name,url in [("current",origin),("previous","https://allsafe-ai-trading-dcdno1cwz-sanjay-68f9.vercel.app")]:
+              req=urllib.request.Request(url+"/api/auth/session",method="PUT",headers={"Origin":url,"Content-Type":"application/json"},data=json.dumps({"email":"auth-probe-20261210@example.invalid","password":"invalid-synthetic-fixture"}).encode())
+              try:
+                  with urllib.request.urlopen(req,timeout=25) as r: print(name,r.status)
+              except urllib.error.HTTPError as e:
+                  try: body=json.loads(e.read())
+                  except Exception: body={}
+                  print(name,e.code,body.get("message","No safe error message"))
+              except Exception as e: print(name,type(e).__name__)
+          PY
+      - name: Check Supabase endpoint reachability
+        run: |
+          curl --max-time 15 -sS -o /dev/null -w 'Supabase auth health HTTP %{http_code}\n' https://cgxcwewoyszcctxqilxr.supabase.co/auth/v1/health
