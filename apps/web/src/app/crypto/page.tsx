@@ -22,7 +22,7 @@ export default function CryptoPage() {
         <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {["BUY entry", "SELL entry", "Stop-loss", "Targets"].map(label => <div key={label} className="as-inset rounded-lg p-3"><dt className="text-xs text-ui-muted">{label}</dt><dd className="mt-1 font-semibold">Not available</dd></div>)}
         </dl>
-        <p className="mt-4 text-sm text-ui-muted">No trading signal is published until validation is complete. Chart prices are supplied by a third party for display only and are not inputs to our research engine.</p>
+        <p className="mt-4 text-sm text-ui-muted">No trading signal is published until validation is complete. Daily chart prices are supplied by CoinLore for display only and are not inputs to our research engine.</p>
       </section>
       <footer className="mt-8 border-t border-ui-border py-4 text-xs text-ui-muted">Educational market analysis only. Cryptocurrency prices may be delayed, and trading involves risk of loss. No order placement or guaranteed returns.</footer>
     </main>
