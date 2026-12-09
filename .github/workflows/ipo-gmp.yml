@@ -1,0 +1,64 @@
+name: Public IPO GMP verification
+on:
+  push:
+    branches: [feature/public-ipo-gmp]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Scope check
+        run: |
+          python - <<'PY'
+          import subprocess
+          paths=set(subprocess.check_output(["git","diff","--name-only","538432cd1b3907ca6fd4d252bf6ca09d01559b94","HEAD"],text=True).splitlines())
+          assert all(p.startswith("apps/web/src/app/ipo-gmp/") or p in {"apps/web/src/components/landing/LandingPage.tsx","apps/web/src/app/sitemap.ts","apps/web/tests/ipoGmp.test.mjs",".github/workflows/ipo-gmp.yml","apps/web/audit/IPO_GMP.md"} for p in paths),paths
+          PY
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+        working-directory: apps/web
+      - run: npm test
+        working-directory: apps/web
+      - run: npm run typecheck
+        working-directory: apps/web
+      - run: npm run build
+        working-directory: apps/web
+      - name: Public browser test
+        working-directory: apps/web
+        run: |
+          npm install --no-save --package-lock=false playwright@1.56.1
+          npx playwright install chromium
+          npm run start -- --port 3104 > /tmp/ipo-gmp.log 2>&1 &
+          node --input-type=module <<'JS'
+          import {chromium} from 'playwright';
+          import assert from 'node:assert/strict';
+          const base='http://localhost:3104';
+          for(let i=0;i<30;i++){try{if((await fetch(base+'/ipo-gmp')).ok)break;}catch{}await new Promise(r=>setTimeout(r,1000));}
+          const browser=await chromium.launch({headless:true});
+          try{
+            for(const width of [390,1366]){
+              const page=await browser.newPage({viewport:{width,height:844}});
+              await page.route('**/api/auth/session',r=>r.fulfill({status:401}));
+              assert.equal((await page.goto(base)).status(),200);
+              await page.getByRole('link',{name:'View IPO GMP',exact:true}).click();
+              await page.waitForURL('**/ipo-gmp');
+              await page.getByRole('heading',{name:'Grey Market Premium for IPOs'}).waitFor();
+              assert.ok(await page.getByText('Authorized GMP feed is not connected yet.').isVisible());
+              assert.equal(await page.getByRole('link',{name:/View latest GMP on IPO Watch/}).getAttribute('href'),'https://ipowatch.in/ipo-grey-market-premium-latest-ipo-gmp/');
+              assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+3));
+              assert.equal(await page.getByRole('heading',{name:'Sign in to use AllSafe'}).count(),0);
+              await page.getByRole('link',{name:'AllSafe home',exact:false}).click();
+              await page.waitForURL(base+'/');
+              console.log('PUBLIC IPO GMP NAVIGATION PASS',width);
+              await page.close();
+            }
+          }finally{await browser.close();}
+          JS

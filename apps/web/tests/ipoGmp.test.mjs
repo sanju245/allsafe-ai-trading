@@ -1,0 +1,16 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import vm from "node:vm";
+import test from "node:test";
+import ts from "typescript";
+const mod={exports:{}};
+const src=fs.readFileSync(new URL("../src/app/ipo-gmp/model.ts",import.meta.url),"utf8");
+vm.runInNewContext(ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:mod.exports,module:mod,URL});
+const {validateSnapshot,estimate,isStale,authorizedFeedUrl}=mod.exports;
+const now=Date.parse("2026-12-10T03:00:00Z"),stamp="2026-12-10T02:00:00Z";
+const row={id:"fixture",name:"Synthetic IPO",category:"Mainboard",status:"Open",openDate:"2026-12-10",closeDate:"2026-12-12",issuePrice:100,gmp:15,updatedAt:stamp};
+const input={source:"Fixture only",sourceUrl:"https://example.invalid/approved",updatedAt:stamp,rows:[row]};
+test("authorized feed requires explicit permission and https",()=>{assert.equal(authorizedFeedUrl(undefined,"https://example.invalid"),null);assert.equal(authorizedFeedUrl("true","http://example.invalid"),null);assert.equal(authorizedFeedUrl("true","https://example.invalid"),"https://example.invalid/");});
+test("valid snapshot and implied prices",()=>{const r=validateSnapshot(input,now).rows[0];assert.equal(estimate(r).price,115);assert.equal(estimate(r).pct,15);assert.equal(estimate({...r,gmp:-10}).price,90);assert.equal(estimate({...r,gmp:null}),null);assert.equal(estimate({...r,gmp:0}).pct,0);});
+test("reject duplicates, invalid timestamps, future rows, bad numeric inputs",()=>{for(const patch of [{rows:[row,row]},{rows:[{...row,issuePrice:0}]},{rows:[{...row,gmp:"15"}]},{rows:[{...row,openDate:"2026-02-30"}]},{rows:[{...row,gmp:-101}]},{rows:[{...row,updatedAt:"2026-12-12T02:00:00Z"}]}])assert.throws(()=>validateSnapshot({...input,...patch},now));});
+test("staleness is independent of zero premium",()=>{assert.equal(isStale(stamp,now),false);assert.equal(isStale(stamp,now+48*3600_000),true);});
