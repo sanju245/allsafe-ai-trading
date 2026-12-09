@@ -41,3 +41,46 @@ jobs:
         working-directory: apps/web
       - run: npm run build
         working-directory: apps/web
+      - name: Browser smoke test — isolated crypto page
+        working-directory: apps/web
+        run: |
+          npm install --no-save --package-lock=false playwright@1.56.1
+          npx playwright install --with-deps chromium
+          npm run start -- --port 3100 > /tmp/crypto-page-server.log 2>&1 &
+          node --input-type=module <<'JS'
+          import { chromium } from 'playwright';
+          import assert from 'node:assert/strict';
+          const url='http://localhost:3100/crypto';
+          for(let i=0;i<30;i++){
+            try { if((await fetch(url)).ok)break; }catch{}
+            await new Promise(r=>setTimeout(r,1000));
+          }
+          const browser=await chromium.launch({headless:true});
+          try {
+            for(const viewport of [{width:390,height:844},{width:1366,height:900}]){
+              const page=await browser.newPage({viewport});
+              const response=await page.goto(url,{waitUntil:'domcontentloaded'});
+              assert.equal(response.status(),200);
+              await page.getByRole('heading',{name:'Cryptocurrency markets',exact:true}).waitFor();
+              await page.getByRole('button',{name:'Ethereum',exact:true}).click();
+              await page.getByRole('heading',{name:'Ethereum / USDT'}).waitFor();
+              assert.equal(await page.locator('iframe').count(),0);
+              await page.getByRole('button',{name:'Load interactive chart'}).click();
+              const frame=page.locator('iframe[title="Ethereum chart by TradingView"]');
+              await frame.waitFor({state:'visible'});
+              assert.equal(await frame.getAttribute('sandbox'),'allow-scripts allow-popups');
+              assert.ok((await frame.getAttribute('srcdoc')).includes('BINANCE:ETHUSDT'));
+              const external=frame.contentFrame().locator('.tradingview-widget-container__widget iframe').first();
+              // Verify the documented embed script actually creates its chart frame.
+              await external.waitFor({state:'visible',timeout:45000});
+              const externalSource=await external.getAttribute('src');
+              assert.ok(externalSource && /^https:\/\/[^/]*tradingview\.com\//.test(externalSource),'Unexpected widget origin');
+              console.log('CHART FRAME LOADED',viewport.width);
+              await page.getByRole('button',{name:'Close third-party chart'}).click();
+              assert.equal(await page.locator('iframe').count(),0);
+              assert.ok(await page.getByText('SIGNALS UNDER VALIDATION',{exact:true}).isVisible());
+              assert.equal(await page.getByText('Not available',{exact:true}).count(),4);
+              await page.close();
+            }
+          } finally { await browser.close(); }
+          JS
