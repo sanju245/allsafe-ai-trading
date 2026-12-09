@@ -1,0 +1,19 @@
+name: Crypto forward evidence observer tests
+on:
+  push:
+    branches: [feature/crypto-frozen-paper-observer]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: PYTHONPATH=apps/api python apps/api/tests/test_crypto_paper_observer.py
+      - run: PYTHONPATH=apps/api python apps/api/tests/test_crypto_cross_market.py
