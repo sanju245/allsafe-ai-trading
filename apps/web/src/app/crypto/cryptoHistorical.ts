@@ -3,10 +3,10 @@ export type History=Record<Coin,DailyCandle[]>;
 export type HistoricalTrade={signalTime:number;entryTime:number;exitTime:number;side:"BUY"|"SELL";entry:number;stop:number;target:number;exit:number;reason:"stop"|"target"|"timeout";netPct:number};
 const WARM=60,HOLD=10,COST=.002;
 const mean=(a:number[])=>a.reduce((s,x)=>s+x,0)/a.length;
-export function validateHistory(raw:unknown,coin:Coin,now:number):DailyCandle[]{
+export function validateHistory(raw:unknown,coin:Coin,now:number,minBars=WARM+1):DailyCandle[]{
   if(!raw||typeof raw!=="object")throw Error("Invalid response");
   const x=raw as {symbol?:unknown;source?:unknown;interval?:unknown;currency?:unknown;candles?:unknown};
-  if(x.symbol!==coin||x.source!=="CoinLore"||x.interval!=="1d"||x.currency!=="USD"||!Array.isArray(x.candles)||x.candles.length<=WARM||x.candles.length>366)throw Error("Invalid research feed");
+  if(x.symbol!==coin||x.source!=="CoinLore"||x.interval!=="1d"||x.currency!=="USD"||!Array.isArray(x.candles)||x.candles.length<minBars||x.candles.length>366||!Number.isFinite(now))throw Error("Invalid research feed");
   const end=Math.floor(now/DAY)*DAY;
   const bars=x.candles as DailyCandle[];
   for(let i=0;i<bars.length;i++){const b=bars[i];if(!b||![b.time,b.open,b.high,b.low,b.close,b.volume].every(Number.isFinite)||!Number.isSafeInteger(b.time)||b.time<=0||b.time%DAY!==0||b.time>=end||b.low<=0||b.low>Math.min(b.open,b.close)||b.high<Math.max(b.open,b.close)||b.volume<0||(i>0&&b.time-bars[i-1].time!==DAY))throw Error("Invalid completed history");}

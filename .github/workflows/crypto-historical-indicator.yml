@@ -34,16 +34,26 @@ jobs:
         working-directory: apps/web
       - run: npm run build
         working-directory: apps/web
+      - name: Real daily data parity with frozen Python research
+        working-directory: apps/web
+        run: |
+          mkdir -p /tmp/crypto-parity
+          git show 28cf9612e9033afccd3fd76234a525d6d88b4f57:apps/crypto_research/daily_research.py > /tmp/crypto-parity/daily_research.py
+          npm run start -- --port 3100 > /tmp/crypto-parity-server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://localhost:3100/crypto >/dev/null && break; sleep 1; done
+          node src/app/crypto/verifyHistoricalParity.mjs
       - name: Historical replay browser integration
         working-directory: apps/web
         run: |
           npm install --no-save --package-lock=false playwright@1.56.1
           npx playwright install chromium
-          npm run start -- --port 3100 > /tmp/crypto-history-server.log 2>&1 &
+          npm run start -- --port 3101 > /tmp/crypto-history-server.log 2>&1 &
           node --input-type=module <<'JS'
           import {chromium} from 'playwright';
           import assert from 'node:assert/strict';
-          const url='http://localhost:3100/crypto';
+          const url='http://localhost:3101/crypto';
           for(let i=0;i<30;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,1000));}
           const browser=await chromium.launch({headless:true});
           try{
