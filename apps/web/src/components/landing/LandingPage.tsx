@@ -116,6 +116,7 @@ function LandingPage() {
                 ))}
               </ul>
               <p className="mt-4 text-xs leading-relaxed text-ui-muted">Under development and historical validation. Crypto signals are not live yet. Planned features are subject to testing; no guaranteed returns or broker order execution.</p>
+              <Link href="/crypto" className="as-button as-button--quiet mt-4 inline-flex">Explore cryptocurrency markets</Link>
             </section>
             <div id="market-preview" className="landing-preview-grid">
               <aside className="landing-access" aria-labelledby="landing-access-title">
