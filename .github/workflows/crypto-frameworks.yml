@@ -1,0 +1,61 @@
+name: Independent crypto research frameworks
+on:
+  push:
+    branches: [feature/crypto-independent-frameworks]
+permissions:
+  contents: read
+jobs:
+  candles:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify crypto-only scope
+        run: |
+          python - <<'PY'
+          import subprocess
+          paths=set(subprocess.check_output(["git","diff","--name-only","8a44e1c2295ede2fb593ed6f22c73c946e73edd8","HEAD"],text=True).splitlines())
+          assert paths=={"apps/crypto_research/framework_validation.py","apps/crypto_research/FRAMEWORKS.md",".github/workflows/crypto-frameworks.yml"},paths
+          PY
+      - run: python apps/crypto_research/framework_validation.py export
+      - uses: actions/upload-artifact@v4
+        with:
+          name: framework-daily-input
+          path: framework-candles.json
+  independent:
+    needs: candles
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - engine: backtesting
+            package: backtesting==0.6.5
+          - engine: freqtrade
+            package: freqtrade==2026.11
+          - engine: jesse
+            package: jesse==3.7.3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: framework-daily-input
+      - run: python -m pip install "${{ matrix.package }}"
+      - run: python -m pip check
+      - run: python apps/crypto_research/framework_validation.py "${{ matrix.engine }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: framework-${{ matrix.engine }}-report
+          path: framework-${{ matrix.engine }}.json

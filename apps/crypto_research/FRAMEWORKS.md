@@ -1,0 +1,7 @@
+# Independent framework evaluation (research only)
+- Jesse 3.7.3: isolated independent SMA computation and chronological prefix check using actual daily candles. Full simulator is NOT enabled; genuine authorized minute candles are needed for native intraday research, never manufacture them.
+- Freqtrade 2026.11: IStrategy entry/exit methods, cross helpers and chronological prefix check. No exchange connection, API credentials, trading commands or actual Freqtrade backtest. Full exchange backtest and lookahead-analysis require authorized venue-specific data and metadata.
+- Backtesting.py 0.6.5: independent execution simulation of one fixed spot trend candidate, 20% cash allocation, fees per side, separate early/late daily samples. Does not replicate current indicator stops or shorts.
+- All packages remain in research-only CI jobs, separate from production; review MIT/GPL/AGPL obligations and transitive licenses before any redistribution or service integration. No code copied from third-party strategies.
+- Real aggregate daily CoinLore inputs, not executable exchange quotes. Previously viewed sample, no independent future validation, no guaranteed profitability. No order placement. No stock-market changes. Dropbox delivery not verified.
+- Sources: https://github.com/jesse-ai/jesse ; https://github.com/freqtrade/freqtrade ; https://github.com/kernc/backtesting.py ; https://docs.jesse.trade/docs/research/backtest.html ; https://www.freqtrade.io/en/stable/lookahead-analysis/
