@@ -1,6 +1,6 @@
 export const XflotSource="https://www.xflot.com/api-docs";
-export const XflotEndpoint="https://www.xflot.com/api/public/market/ipos";
-export type IPO={id:string;name:string;board:"MAINBOARD"|"SME";status:"UPCOMING"|"OPEN"|"CLOSED"|"LISTED";openDate:string|null;closeDate:string|null;listingDate:string|null;priceMin:number|null;priceMax:number|null;lotSize:number|null;subscription:number|null;listingGain:number|null;updatedAt:string|null;conflict:boolean};
+export const XflotEndpoint="https://www.xflot.com/api/public/market/ipos?limit=200";
+export type IPO={id:string;name:string;board:"MAINBOARD"|"SME";status:"UPCOMING"|"OPEN"|"CLOSED"|"LISTED";openDate:string|null;closeDate:string|null;listingDate:string|null;priceMin:number|null;priceMax:number|null;issuePrice:number|null;listingPrice:number|null;lotSize:number|null;subscription:number|null;listingGain:number|null;updatedAt:string|null;conflict:boolean};
 export type Facts={rows:IPO[];disclaimer:string;retrievedAt:string};
 const obj=(v:unknown):Record<string,unknown>|null=>v!==null&&typeof v==="object"&&!Array.isArray(v)?v as Record<string,unknown>:null;
 const str=(v:unknown,n:number)=>typeof v==="string"&&v.trim()&&v.length<=n?v.trim():null;
@@ -21,7 +21,10 @@ export function parseFacts(raw:unknown,now=Date.now()):Facts{
   const t=typeof r.updatedAt==="string"?Date.parse(r.updatedAt):NaN;
   const updatedAt=Number.isFinite(t)&&t<=now+60000?new Date(t).toISOString():null;
   const conflict=obj(r.lifecycle)?.conflicted===true||Boolean(openDate&&closeDate&&openDate>closeDate)||Boolean(closeDate&&listingDate&&closeDate>listingDate);
-  rows.push({id,name,board:r.board as IPO["board"],status:r.status as IPO["status"],openDate,closeDate,listingDate,priceMin:validBand?min:null,priceMax:validBand?max:null,lotSize:number(r.lotSize,1,1e7),subscription:number(r.lastSubX),listingGain:r.status==="LISTED"?number(r.listingGainPct,-100,100000):null,updatedAt,conflict});
+  const issuePrice=number(r.issuePrice,0.01,1e6), listingPrice=r.status==="LISTED"?number(r.listingPrice,0.01,1e6):null;
+  const calculatedGain=issuePrice!==null&&listingPrice!==null?(listingPrice/issuePrice-1)*100:null;
+  const reportedGain=r.status==="LISTED"?number(r.listingGainPct,-100,100000):null;
+  rows.push({id,name,board:r.board as IPO["board"],status:r.status as IPO["status"],openDate,closeDate,listingDate,priceMin:validBand?min:null,priceMax:validBand?max:null,issuePrice,listingPrice,lotSize:number(r.lotSize,1,1e7),subscription:number(r.lastSubX),listingGain:calculatedGain??reportedGain,updatedAt,conflict:conflict||(calculatedGain!==null&&reportedGain!==null&&Math.abs(calculatedGain-reportedGain)>.1)});
  }
  if(!rows.length)throw Error("No usable IPOs");
  return {rows,disclaimer,retrievedAt:new Date(now).toISOString()};

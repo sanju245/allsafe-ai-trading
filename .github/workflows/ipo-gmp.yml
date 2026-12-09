@@ -45,9 +45,10 @@ jobs:
               await page.getByRole('link',{name:'View IPO GMP',exact:true}).click();
               await page.waitForURL('**/ipo-gmp');
               await page.getByRole('heading',{name:'Grey Market Premium for IPOs'}).waitFor();
-              const table=page.getByRole('region',{name:'IPO factual data table'});
+              const table=page.getByRole('region',{name:width<768?'IPO price cards':'IPO factual data table'});
               await table.waitFor({timeout:15000});
-              const n=await table.locator('tbody tr').count();
+              const selector=width<768?'article':'tbody tr';
+              const n=await table.locator(selector).count();
               assert.ok(n>0);
               assert.equal(await table.getByText('Not published',{exact:true}).count(),n);
               assert.equal(await page.locator('a[href*="ipowatch.in"]').count(),0);
@@ -55,7 +56,13 @@ jobs:
               await page.getByRole('textbox',{name:'Search IPO'}).fill('unlikely-test-zzzz');
               await page.getByText('No matching IPOs.').waitFor();
               await page.getByRole('textbox',{name:'Search IPO'}).clear();
-              assert.equal(await table.locator('tbody tr').count(),n);
+              assert.equal(await table.locator(selector).count(),n);
+              await page.getByRole('button',{name:'Show listing results'}).click();
+              const listed=await table.locator(selector).count();
+              assert.ok(listed>0);
+              const priced=await table.getByText(/₹/).count();assert.ok(priced>0);
+              assert.ok(await table.getByText('Actual listing price',{exact:true}).first().isVisible());
+              console.log('LISTING PRICES AND GAINS PASS',width,listed,priced);
               assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+3));
               console.log('ACTUAL IPO DATA AND FILTER PASS',width,n);
               await page.close();

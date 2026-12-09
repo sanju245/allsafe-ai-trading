@@ -13,3 +13,6 @@ test("factual IPO import excludes unofficial premium and pre-listing gains",()=>
 test("malformed inputs fail closed",()=>{for(const patch of [{ok:false},{count:2},{disclaimer:""},{ipos:[]}])assert.throws(()=>parseFacts({...input,...patch},now));});
 test("invalid price bands, unknown values and inconsistent dates",()=>{const r=parseFacts({...input,ipos:[{...row,priceMax:50,updatedAt:"2026-12-12T00:00:00Z",closeDate:"2026-12-01",lastSubX:-1}]},now).rows[0];assert.equal(r.priceMin,null);assert.equal(r.updatedAt,null);assert.equal(r.subscription,null);assert.equal(r.conflict,true);});
 test("actual listing gain retained for listed issue",()=>{assert.equal(parseFacts({...input,ipos:[{...row,status:"LISTED",listingGainPct:-5}]},now).rows[0].listingGain,-5);});
+
+test("final issue and actual listing price calculate gain independently of band",()=>{const r=parseFacts({...input,ipos:[{...row,status:"LISTED",issuePrice:115,listingPrice:126.5,listingGainPct:99}]},now).rows[0];assert.equal(r.issuePrice,115);assert.equal(r.listingPrice,126.5);assert.ok(Math.abs(r.listingGain-10)<1e-8);assert.equal(r.conflict,true);});
+test("unlisted issue cannot display actual listing price or gain",()=>{const r=parseFacts({...input,ipos:[{...row,issuePrice:115,listingPrice:126.5,listingGainPct:10}]},now).rows[0];assert.equal(r.listingPrice,null);assert.equal(r.listingGain,null);});
