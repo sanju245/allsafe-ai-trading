@@ -1,0 +1,31 @@
+name: Authorized crypto daily research
+on:
+  push:
+    branches: [feature/crypto-authorized-daily-research]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Crypto-only source changes
+        run: |
+          python - <<'PY'
+          import subprocess
+          paths=subprocess.check_output(["git","diff-tree","--no-commit-id","--name-only","-r","HEAD"],text=True).splitlines()
+          assert paths and all(p.startswith("apps/crypto_research/") or p==".github/workflows/crypto-authorized-daily.yml" for p in paths),paths
+          PY
+      - run: python apps/crypto_research/test_daily_research.py
+      - run: python apps/crypto_research/daily_research.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: crypto-authorized-daily-evidence
+          path: crypto-authorized-daily-report.json
