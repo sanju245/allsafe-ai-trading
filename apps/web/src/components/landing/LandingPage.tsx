@@ -82,6 +82,7 @@ function LandingPage() {
             <Link href="/what-we-done" className="as-nav-link">How It Works</Link>
             <a href="#market-preview" className="as-nav-link">Preview</a>
             <a href="#crypto-coming-soon" className="as-nav-link">Crypto</a>
+            <Link href="/ipo-gmp" className="as-nav-link">IPO GMP</Link>
             <a href="#contribute" className="as-nav-link">Contribute</a>
           </nav>
           <Link href={session ? "/terminal" : "/login"} className="as-button as-button--quiet">
@@ -117,6 +118,12 @@ function LandingPage() {
               </ul>
               <p className="mt-4 text-xs leading-relaxed text-ui-muted">Under development and historical validation. Crypto signals are not live yet. Planned features are subject to testing; no guaranteed returns or broker order execution.</p>
               <p className="mt-4 text-sm font-medium text-ui-muted">Cryptocurrency charts are available in the customer portal after sign-in.</p>
+            </section>
+            <section className="as-panel my-6 p-5 sm:p-7" aria-labelledby="ipo-gmp-title">
+              <p className="as-kicker">PUBLIC IPO RESEARCH · NO LOGIN REQUIRED</p>
+              <h2 id="ipo-gmp-title" className="mt-3 text-2xl font-bold">Grey Market Premium for IPOs</h2>
+              <p className="mt-3 text-sm text-ui-muted">Explore unofficial IPO premiums, estimated listing prices and how to interpret them. GMP is not an exchange price or a guaranteed listing gain.</p>
+              <Link href="/ipo-gmp" className="as-button as-button--primary mt-4 inline-flex">View IPO GMP</Link>
             </section>
             <div id="market-preview" className="landing-preview-grid">
               <aside className="landing-access" aria-labelledby="landing-access-title">
