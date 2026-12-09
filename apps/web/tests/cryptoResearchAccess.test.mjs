@@ -1,0 +1,14 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import vm from "node:vm";
+import test from "node:test";
+import ts from "typescript";
+const source=fs.readFileSync(new URL("../src/lib/cryptoResearchAccess.ts",import.meta.url),"utf8");
+const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+const mod={exports:{}};
+vm.runInNewContext(compiled,{exports:mod.exports,module:mod,AbortSignal,fetch});
+const {cryptoResearchEnabled,verifyResearchAdmin}=mod.exports;
+test("research access fail closed in production",()=>{assert.equal(cryptoResearchEnabled({VERCEL_ENV:"production",NODE_ENV:"development"}),false);assert.equal(cryptoResearchEnabled({NODE_ENV:"production"}),false);assert.equal(cryptoResearchEnabled({VERCEL_ENV:"preview"}),true);});
+test("missing or malformed token never contacts account service",async()=>{const fail=()=>{throw Error("unexpected request")};assert.equal(await verifyResearchAdmin(null,"https://example.test",fail),401);assert.equal(await verifyResearchAdmin("Bearer a b","https://example.test",fail),401);});
+test("only active admin admitted",async()=>{for(const [role,status,expected] of [["admin","active",200],["admin","paused",403],["user","active",403]])assert.equal(await verifyResearchAdmin("Bearer abc.def","https://example.test",async()=>({ok:true,json:async()=>({profile:{role,status}})})),expected);});
+test("account outage fails closed",async()=>{assert.equal(await verifyResearchAdmin("Bearer abc.def","https://example.test",async()=>{throw Error("offline")}),503);});

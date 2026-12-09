@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
+import { cryptoResearchEnabled, verifyResearchAdmin } from "@/lib/cryptoResearchAccess";
 import { isCryptoSymbol, parseCryptoCandles } from "@/lib/cryptoMarket";
 
 export async function GET(request: Request) {
+  if (!cryptoResearchEnabled(process.env)) return NextResponse.json({ error: "Crypto research unavailable" }, { status: 404, headers: { "Cache-Control": "no-store" } });
+  const access = await verifyResearchAdmin(request.headers.get("authorization"), process.env.API_BASE_URL || process.env.NEXT_PUBLIC_API_BASE_URL || "");
+  if (access !== 200) return NextResponse.json({ error: "Research access unavailable" }, { status: access, headers: { "Cache-Control": "no-store" } });
   const symbol = new URL(request.url).searchParams.get("symbol") ?? "";
   if (!isCryptoSymbol(symbol)) return NextResponse.json({ error: "Unsupported market" }, { status: 400 });
   try {

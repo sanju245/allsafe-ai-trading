@@ -2,22 +2,27 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useAuth } from "@/components/auth/AuthProvider";
 import { CRYPTO_SYMBOLS, type CryptoSymbol, type CryptoSnapshot } from "@/lib/cryptoMarket";
 
 const names: Record<CryptoSymbol, string> = { BTCUSDT: "Bitcoin", ETHUSDT: "Ethereum", BNBUSDT: "BNB", XRPUSDT: "XRP", SOLUSDT: "Solana" };
 const format = (value: number) => value.toLocaleString("en-US", { maximumFractionDigits: 8 });
 export default function CryptoDashboard() {
+  const { session, profile } = useAuth();
+  const token = session?.access_token;
+  const isAdmin = profile?.role === "admin" && profile.status === "active";
   const [symbol, setSymbol] = useState<CryptoSymbol>("BTCUSDT");
   const [snapshot, setSnapshot] = useState<CryptoSnapshot | null>(null);
   const [status, setStatus] = useState("Connecting to market data…");
   useEffect(() => {
+    if (!token || !isAdmin) return;
     let stopped = false;
     let controller: AbortController | null = null;
     let timer: ReturnType<typeof setTimeout> | undefined;
     async function refresh() {
       controller = new AbortController();
       try {
-        const response = await fetch("/api/crypto-market?symbol=" + symbol, { cache: "no-store", signal: controller.signal });
+        const response = await fetch("/api/crypto-market?symbol=" + symbol, { cache: "no-store", signal: controller.signal, headers: { Authorization: "Bearer " + token } });
         if (!response.ok) throw new Error("Market data unavailable");
         const data: CryptoSnapshot = await response.json();
         if (data.symbol !== symbol || !data.candles.length || data.signals !== "UNDER_VALIDATION") throw new Error("Unexpected market data");
@@ -33,7 +38,8 @@ export default function CryptoDashboard() {
     }
     void refresh();
     return () => { stopped = true; controller?.abort(); if (timer) clearTimeout(timer); };
-  }, [symbol]);
+  }, [symbol, token, isAdmin]);
+  if (!isAdmin) return <main className="as-container py-6"><p role="status">Cryptocurrency research is currently restricted to administrators.</p><Link href="/terminal" className="as-link">Return to dashboard</Link></main>;
   const active = snapshot?.symbol === symbol ? snapshot : null;
   const bars = active?.candles.slice(-64) ?? [];
   const low = bars.length ? Math.min(...bars.map(b => b.low)) : 0;
@@ -45,7 +51,7 @@ export default function CryptoDashboard() {
       <Link href="/terminal" className="as-link text-sm">Back to NSE dashboard</Link>
       <p className="as-kicker mt-5">CRYPTO · 24/7 MARKET</p>
       <h1 className="as-title mt-2">Cryptocurrency dashboard</h1>
-      <p className="mt-2 text-sm text-ui-muted">Market-data preview. BUY and SELL signals are still under historical validation.</p>
+      <p className="mt-2 text-sm text-ui-muted">Administrator-only research preview. BUY and SELL signals are not available to customers.</p>
       <div className="mt-5 flex flex-wrap gap-2" aria-label="Choose cryptocurrency">
         {CRYPTO_SYMBOLS.map(s => <button key={s} type="button" aria-pressed={symbol === s} className={"as-button " + (symbol === s ? "as-button--primary" : "as-button--quiet")} onClick={() => { if (s !== symbol) { setSnapshot(null); setStatus("Connecting to market data…"); setSymbol(s); } }}>{names[s]}</button>)}
       </div>
