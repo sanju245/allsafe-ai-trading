@@ -1,0 +1,13 @@
+import fs from "node:fs";
+import vm from "node:vm";
+import assert from "node:assert/strict";
+import test from "node:test";
+import ts from "typescript";
+const read=p=>fs.readFileSync(new URL(p,import.meta.url),"utf8");
+const mod={exports:{}};
+vm.runInNewContext(ts.transpileModule(read("../src/app/crypto/cryptoWidget.ts"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:mod.exports,module:mod});
+const {CRYPTO_MARKETS,cryptoWidgetHtml}=mod.exports;
+test("five supported symbols and official widget branding",()=>{assert.equal(CRYPTO_MARKETS.length,5);for(const m of CRYPTO_MARKETS){const h=cryptoWidgetHtml(m.symbol);assert.ok(h.includes(m.symbol));assert.ok(h.includes("embed-widget-advanced-chart.js"));assert.ok(h.includes("Chart by TradingView"));}});
+test("reject arbitrary symbols and markup injection",()=>{for(const s of ["NSE:NIFTY","</script><script>alert(1)</script>","BTCUSDT"])assert.throws(()=>cryptoWidgetHtml(s));});
+test("third-party chart is click-to-load and isolated from account origin",()=>{const s=read("../src/app/crypto/CryptoPublicChart.tsx");assert.match(s,/useState\(false\)/);assert.match(s,/sandbox="allow-scripts allow-popups"/);assert.doesNotMatch(s,/allow-same-origin/);});
+test("no public trade signal values or market-data extraction",()=>{const s=read("../src/app/crypto/page.tsx");assert.match(s,/SIGNALS UNDER VALIDATION/);assert.match(s,/Not available/);assert.doesNotMatch(s,/api\/crypto-market|fetch\(/);});

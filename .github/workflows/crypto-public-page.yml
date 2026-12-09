@@ -1,0 +1,43 @@
+name: Standalone crypto page isolation
+on:
+  push:
+    branches: [feature/crypto-public-page]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify exact crypto-only diff
+        run: |
+          python - <<'PY'
+          import subprocess
+          base="f4e83e84601f7a2d1f4c882e2d52b50b7cfbde4a"
+          paths=subprocess.check_output(["git","diff","--name-only",base,"HEAD"],text=True).splitlines()
+          allowed={"apps/web/src/components/landing/LandingPage.tsx","apps/web/src/app/crypto/page.tsx","apps/web/src/app/crypto/CryptoPublicChart.tsx","apps/web/src/app/crypto/cryptoWidget.ts","apps/web/tests/cryptoPublicPage.test.mjs",".github/workflows/crypto-public-page.yml"}
+          assert set(paths)==allowed,paths
+          p="apps/web/src/components/landing/LandingPage.tsx"
+          old=subprocess.check_output(["git","show",base+":"+p],text=True)
+          new=open(p).read()
+          line='              <Link href="/crypto" className="as-button as-button--quiet mt-4 inline-flex">Explore cryptocurrency markets</Link>\n'
+          assert new.count(line)==1 and new.replace(line,"")==old
+          print("CRYPTO-ONLY DIFF VERIFIED: all stock-market files unchanged; landing change limited to one crypto link")
+          PY
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci
+        working-directory: apps/web
+      - run: npm test
+        working-directory: apps/web
+      - run: npm run typecheck
+        working-directory: apps/web
+      - run: npm run build
+        working-directory: apps/web
