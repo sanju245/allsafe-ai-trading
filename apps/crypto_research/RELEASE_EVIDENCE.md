@@ -1,0 +1,9 @@
+# Crypto release evidence, 2026-12-09
+- Live display-only page: https://allsafe-ai-trading.vercel.app/crypto ; main de069355448bb5d84a05abeca625de881fc3f9f8. Previous CI run 48350991977: 46 tests passed, five daily feeds returned 365 rows each; mobile and desktop fixture tests passed; stock-market files unchanged.
+- Earlier-era 4h audit: https://github.com/sanju245/allsafe-ai-trading/actions/runs/48349574093 ; no coin consistently passes all annual criteria.
+- Corrected adaptive audit: https://github.com/sanju245/allsafe-ai-trading/actions/runs/48345675148 ; reject adaptive candidate.
+- Forward observer: https://github.com/sanju245/allsafe-ai-trading/pull/34 ; eight tests passed, persistent private runner and storage not configured.
+- Authorized daily audit: https://github.com/sanju245/allsafe-ai-trading/actions/runs/48353004676 ; 365 CoinLore daily candles, early and late segments, zero of five coins pass either segment. Latest six-month net win rates BTC 40% (5), ETH 42.86% (7), BNB 50% (6), XRP 50% (6), SOL 42.86% (7). Too few trades; prior segment negative for four coins. No approved candidate.
+- CoinLore official terms and docs https://www.coinlore.com/cryptocurrency-data-api allow commercial use with attribution. Daily OHLCV up to 365 days; v2 30m/1h price observations last 24 hours are not exchange OHLCV. Do not fabricate candle OHLC or volume or imply a 15m feed.
+- release_gate.py recomputes numerical gates on externally recorded prospective fills; rejects duplicate records, overlap, invalid timestamps, mismatched digest and nonfinite prices. It is not an evidence authenticity validator; its output always blocks live launch. Real immutable prospective evidence, complete coverage, verified source rights and authorized intraday data remain pending. No production trades or NSE changes.
+- Dropbox delivery remains unverified; use GitHub commits and CI links until an authorized file-transfer path is available.

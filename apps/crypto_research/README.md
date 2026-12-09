@@ -1,0 +1,2 @@
+# Authorized daily research
+CoinLore documentation: https://www.coinlore.com/cryptocurrency-data-api — free commercial use with attribution, daily USD OHLCV only. This independent research package uses no NSE code or storage. Fixed daily trend/reclaim candidate is experimental, no trading or client signal publication. Historical periods are not independent forward validation. The aggregated price series is not an exchange fill, and it does not substitute for authorized intraday OHLCV. Preserve original release gates and no live signals until independent prospective evidence.
