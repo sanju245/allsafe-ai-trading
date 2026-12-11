@@ -14,6 +14,7 @@ for(const c of daily.COINS){
  h[c.symbol]=validateHistory(await r.json(),c.symbol,now);
  await new Promise(r=>setTimeout(r,1100));
 }
+fs.writeFileSync("/tmp/crypto-parity/history.json",JSON.stringify(h));
 const py=spawnSync("python",["-c",`
 import sys,json
 sys.path.insert(0,"/tmp/crypto-parity")
@@ -36,5 +37,5 @@ for(const c of daily.COINS){
   assert.equal(a[i].reason,b[i].reason);
   assert.ok(Math.abs(a[i].netPct-b[i].net*100)<1e-8);
  }
- console.log("ACTUAL DATA PARITY PASS",c.symbol,a.length);
+ console.log("ACTUAL DATA PARITY PASS",c.symbol,a.length,"BUY",a.filter(t=>t.side==="BUY").length,"SELL",a.filter(t=>t.side==="SELL").length,"last",a.at(-1)?.entryTime??null);
 }

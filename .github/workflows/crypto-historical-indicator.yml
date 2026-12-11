@@ -1,7 +1,7 @@
 name: Crypto historical indicator integration
 on:
   push:
-    branches: [feature/crypto-customer-portal]
+    branches: [feature/crypto-visible-historical-signals]
 permissions:
   contents: read
 jobs:
@@ -21,8 +21,8 @@ jobs:
         run: |
           python - <<'PY'
           import subprocess
-          paths=subprocess.check_output(["git","diff","--name-only","37d50ded2c32890bb8f07ce4068d16457c1d7592","HEAD"],text=True).splitlines()
-          allowed={"apps/web/src/app/crypto/page.tsx","apps/web/src/app/terminal/crypto/page.tsx","apps/web/src/components/auth/CustomerWorkspaceHeader.tsx","apps/web/src/lib/customerNavigation.ts","apps/web/src/components/landing/LandingPage.tsx","apps/web/src/app/api/crypto-daily/route.ts","apps/web/src/app/crypto/CryptoPublicChart.tsx","apps/web/tests/cryptoPublicPage.test.mjs","apps/web/src/app/crypto/verifyHistoricalParity.mjs",".github/workflows/crypto-historical-indicator.yml","apps/web/src/app/crypto/fixtureAuthServer.mjs"}
+          paths=subprocess.check_output(["git","diff","--name-only","5e88bced4baa105df9544b02e243499c5548fa5b","HEAD"],text=True).splitlines()
+          allowed={"apps/web/src/app/crypto/CryptoDailyChart.tsx","apps/web/src/app/crypto/CryptoPublicChart.tsx","apps/web/src/app/crypto/verifyHistoricalParity.mjs",".github/workflows/crypto-historical-indicator.yml"}
           assert set(paths)==allowed,paths
           print("All non-crypto files unchanged")
           PY
@@ -64,6 +64,7 @@ jobs:
           const url='http://localhost:3101/terminal/crypto';
           for(let i=0;i<30;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,1000));}
           const browser=await chromium.launch({headless:true});
+          const histories=JSON.parse((await import('node:fs')).readFileSync('/tmp/crypto-parity/history.json','utf8'));
           try{
             const anonymous=await browser.newPage();
             await anonymous.route('**/api/auth/session',r=>r.fulfill({status:401}));
@@ -74,14 +75,14 @@ jobs:
             assert.equal(await anonymous.getByRole('link',{name:'Go to sign in'}).getAttribute('href'),'/login?next=%2Fterminal%2Fcrypto');
             await anonymous.close();
             for(const width of [390,1366]){
-              const page=await browser.newPage({viewport:{width,height:844}});
+              const page=await browser.newPage({viewport:{width,height:844},locale:'en-IN'});
+              const errors=[];page.on('pageerror',e=>errors.push(e.message));
               await page.route('**/api/auth/session',r=>r.request().method()==='DELETE'?r.fulfill({status:204}):r.fulfill({json:{access_token:'crypto-ci-active',expires_in:3600,user:{id:'fixture-crypto-user',email:'fixture@example.test'}}}));
               await page.route('**/api/v1/**',r=>r.fulfill({json:r.request().url().endsWith('/auth/me')?{id:'fixture-crypto-user',email:'fixture@example.test',role:'user',status:'active'}:{warnings:[]},headers:{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'Authorization, Content-Type'}}));
-              const day=86400,end=Math.floor(Date.now()/1000/day)*day;
               await page.route('**/api/crypto-daily?symbol=*',async route=>{
                 assert.equal(route.request().headers().authorization,'Bearer crypto-ci-active');
                 const symbol=new URL(route.request().url()).searchParams.get('symbol');
-                const candles=Array.from({length:180},(_,i)=>{const close=200+i*.35+(i%12===6?-4:i%12===7?4:0);return {time:end-(180-i)*day,open:close,high:close+2,low:close-2,close,volume:100};});
+                const candles=histories[symbol];
                 await route.fulfill({json:{symbol,source:'CoinLore',interval:'1d',currency:'USD',candles}});
               });
               assert.equal((await page.goto(url,{waitUntil:'domcontentloaded'})).status(),200);
@@ -90,6 +91,12 @@ jobs:
               const toggle=page.getByRole('checkbox',{name:'Show historical BUY/SELL markers'});
               assert.ok(await toggle.isChecked());
               await page.getByRole('heading',{name:/Last closed historical example/}).waitFor();
+              await page.getByRole('region',{name:'Historical BUY and SELL trades'}).waitFor();
+              const buy=page.getByRole('button',{name:'Last BUY',exact:true}),sell=page.getByRole('button',{name:'Last SELL',exact:true});
+              assert.ok(await buy.isEnabled()||await sell.isEnabled());
+              if(await buy.isEnabled())await buy.click();
+              if(await sell.isEnabled())await sell.click();
+              await page.getByRole('button',{name:'All history',exact:true}).click();
               assert.ok(await page.getByText(/completed simulated trades/).isVisible());
               await page.getByRole('button',{name:'Full screen',exact:true}).click();
               const dialog=page.getByRole('dialog');
@@ -107,6 +114,8 @@ jobs:
               await page.getByRole('heading',{name:'Ethereum / USD'}).waitFor();
               await page.getByRole('img',{name:'Historical simulated indicator candlestick chart'}).locator('canvas').first().waitFor({state:'visible'});
               assert.equal(await page.getByText('Not available',{exact:true}).count(),4);
+              assert.deepEqual(errors,[]);
+              console.log('REAL DATA MARKER NAVIGATION PASS',width);
               console.log('CUSTOMER CRYPTO PORTAL AND FULL SCREEN PASS',width);
               await page.getByRole('button',{name:'Sign out',exact:true}).click();
               await page.waitForURL('**/login');

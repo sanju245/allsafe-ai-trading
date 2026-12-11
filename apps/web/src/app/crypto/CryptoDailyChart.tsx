@@ -1,20 +1,28 @@
 "use client";
 import {useEffect,useRef,useState,useId} from "react";
-import {createChart,CandlestickSeries,ColorType,createSeriesMarkers,type UTCTimestamp} from "lightweight-charts";
+import {createChart,CandlestickSeries,ColorType,createSeriesMarkers,type IChartApi,type UTCTimestamp} from "lightweight-charts";
 import type {DailyCandle} from "./cryptoDaily";
 import type {HistoricalTrade} from "./cryptoHistorical";
 type ChartProps={candles:DailyCandle[];trades?:HistoricalTrade[];title?:string};
 function ChartCanvas({candles,trades,expanded=false}:ChartProps&{expanded?:boolean}){
   const host=useRef<HTMLDivElement>(null);
+  const api=useRef<IChartApi|null>(null);
+  const buy=trades?.filter(t=>t.side==="BUY").at(-1),sell=trades?.filter(t=>t.side==="SELL").at(-1);
+  function focusTrade(t:HistoricalTrade){const i=candles.findIndex(b=>b.time===t.entryTime);if(i>=0)api.current?.timeScale().setVisibleLogicalRange({from:Math.max(-1,i-18),to:Math.min(candles.length+1,i+18)});}
   useEffect(()=>{
     if(!host.current)return;
-    const chart=createChart(host.current,{autoSize:true,layout:{background:{type:ColorType.Solid,color:"#101827"},textColor:"#cbd5e1",attributionLogo:true},grid:{vertLines:{color:"#243044"},horzLines:{color:"#243044"}},timeScale:{timeVisible:false},handleScale:{pinch:true,mouseWheel:true},handleScroll:{horzTouchDrag:true,vertTouchDrag:false}});
+    const chart=createChart(host.current,{autoSize:true,localization:{locale:"en-US"},layout:{background:{type:ColorType.Solid,color:"#101827"},textColor:"#cbd5e1",attributionLogo:true},grid:{vertLines:{color:"#243044"},horzLines:{color:"#243044"}},timeScale:{timeVisible:false},handleScale:{pinch:true,mouseWheel:true},handleScroll:{horzTouchDrag:true,vertTouchDrag:false}});
     const series=chart.addSeries(CandlestickSeries,{upColor:"#16a34a",downColor:"#ef4444",wickUpColor:"#16a34a",wickDownColor:"#ef4444",borderVisible:false});
     series.setData(candles.map(b=>({time:b.time as UTCTimestamp,open:b.open,high:b.high,low:b.low,close:b.close})));
     if(trades?.length)createSeriesMarkers(series,trades.map(t=>({time:t.entryTime as UTCTimestamp,position:t.side==="BUY"?"belowBar" as const:"aboveBar" as const,color:t.side==="BUY"?"#16a34a":"#ef4444",shape:t.side==="BUY"?"arrowUp" as const:"arrowDown" as const,text:"Historical "+t.side})));
-    chart.timeScale().fitContent();return()=>chart.remove();
+    api.current=chart;
+    chart.timeScale().fitContent();
+    if(trades?.length)focusTrade(trades[trades.length-1]);
+    return()=>{api.current=null;chart.remove();};
   },[candles,trades]);
-  return <div ref={host} aria-label={trades?"Historical simulated indicator candlestick chart":"Interactive daily USD candlestick chart"} role="img" className={expanded?"h-full min-h-0 w-full overflow-hidden":"mt-4 h-[360px] w-full overflow-hidden rounded-lg sm:h-[460px]"}/>;
+  return <div className={expanded?"flex h-full min-h-0 flex-col":"w-full"}>
+    {trades&&<div className="flex shrink-0 flex-wrap items-center gap-2 p-2 text-xs"><span className="font-medium">Historical marker navigation</span><button type="button" className="as-button as-button--quiet" disabled={!buy} onClick={()=>buy&&focusTrade(buy)}>Last BUY</button><button type="button" className="as-button as-button--quiet" disabled={!sell} onClick={()=>sell&&focusTrade(sell)}>Last SELL</button><button type="button" className="as-button as-button--quiet" onClick={()=>api.current?.timeScale().fitContent()}>All history</button></div>}
+    <div ref={host} aria-label={trades?"Historical simulated indicator candlestick chart":"Interactive daily USD candlestick chart"} role="img" className={expanded?"flex-1 min-h-0 w-full overflow-hidden":"mt-4 h-[360px] w-full overflow-hidden rounded-lg sm:h-[460px]"}/></div>;
 }
 
 const fmt=(n:number)=>n.toLocaleString("en-US",{maximumFractionDigits:8});
