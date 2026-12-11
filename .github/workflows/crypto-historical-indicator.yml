@@ -72,7 +72,7 @@ jobs:
             assert.ok(t,'No real-data '+side+' fixture');
             const levels=scope.getByRole('region',{name:'Selected historical trade levels'});
             await levels.getByText('Historical '+side+' · '+new Date(t.entryTime*1000).toISOString().slice(0,10)+' UTC · Closed simulation',{exact:true}).waitFor();
-            for(const [label,value] of [['Entry',t.entry],['Stop-loss',t.stop],['Target',t.target]])assert.ok(await levels.getByText(label+' $+money(value),{exact:true}).isVisible());
+            for(const [label,value] of [['Entry',t.entry],['Stop-loss',t.stop],['Target',t.target]])assert.ok(await levels.getByText(label+' '+String.fromCharCode(36)+money(value),{exact:true}).isVisible());
           }
           async function checkCanvasLines(page,selector){
             await page.waitForFunction(sel=>{
