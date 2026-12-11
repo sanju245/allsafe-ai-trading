@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useMemo,useState} from "react";
-import {COINS,type Coin,type DailyCandle} from "./cryptoDaily";
+import {COINS,type Coin} from "./cryptoDaily";
+import StrategyComparisonPanel from "./StrategyComparisonPanel";
 import CryptoDailyChart from "./CryptoDailyChart";
 import {useAuth} from "@/components/auth/AuthProvider";
 import {historicalTrades,validateHistory,type History} from "./cryptoHistorical";
@@ -47,6 +48,7 @@ export default function CryptoPublicChart(){
     try{return historicalTrades(history as History,symbol);}catch{return null;}
   },[history,symbol]);
   const last=result?.at(-1);
+  const overlayReturn = result?.reduce((balance, trade) => balance * (1 + trade.netPct / 100), 1);
   const overlay=show&&result!==null?result:undefined;
   return <section className="as-panel mt-6 p-4 sm:p-6" aria-label="Cryptocurrency charts">
     <div className="flex flex-wrap gap-2" aria-label="Select cryptocurrency">
@@ -63,8 +65,10 @@ export default function CryptoPublicChart(){
         <p className="mt-1 text-xs text-ui-muted">Closed simulations only. Strategy failed release criteria. These are not live signals or trading recommendations.</p>
         <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={show} onChange={e=>setShow(e.target.checked)}/> Show historical BUY/SELL markers</label>
         {result===null?<p className="mt-2 text-sm" role="status">Historical markers unavailable — five aligned daily histories required.</p>:<p className="mt-2 text-sm" role="status">{result.length} completed simulated trades · {result.filter(t=>t.side==="BUY").length} BUY · {result.filter(t=>t.side==="SELL").length} SELL</p>}
+        {last && result && overlayReturn !== undefined && <p className="mt-1 text-xs text-ui-muted">Compounded return on closed marker trades: {((overlayReturn - 1) * 100).toFixed(2)}% after modeled costs · {date(result[0].entryTime)} to {date(last.exitTime)} UTC.</p>}
       </div>
       <CryptoDailyChart key={symbol} candles={candles} trades={overlay} title={coin.name+" / USD"}/>
+      <StrategyComparisonPanel coin={symbol} candles={candles}/>
       {show&&last?<div className="as-inset mt-4 rounded-lg p-4"><h3 className="font-semibold">Last closed historical example — {last.side}</h3><p className="text-xs text-ui-muted">Entry {date(last.entryTime)} · Closed {date(last.exitTime)} · {last.reason} · Not a current signal</p><dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">{[["Simulated entry",last.entry],["Historical stop",last.stop],["Historical target",last.target],["Simulated exit",last.exit]].map(([label,v])=><div key={label}><dt className="text-xs text-ui-muted">{label}</dt><dd className="font-semibold">${fmt(Number(v))}</dd></div>)}</dl><p className="mt-2 text-xs text-ui-muted">Net simulated return at 20 bps cost: {last.netPct.toFixed(2)}%</p></div>:null}
       {show&&result?.length===0?<p className="mt-3 text-sm text-ui-muted">No completed historical setups for this coin.</p>:null}
     </>:!loading?<button type="button" className="as-button mt-4" onClick={()=>{setLoading(true);retry(x=>x+1);}}>Retry daily chart</button>:null}
