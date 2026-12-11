@@ -14,6 +14,7 @@ for(const c of daily.COINS){
  h[c.symbol]=validateHistory(await r.json(),c.symbol,now);
  await new Promise(r=>setTimeout(r,1100));
 }
+fs.writeFileSync("/tmp/crypto-parity/history.json",JSON.stringify(h));
 const py=spawnSync("python",["-c",`
 import sys,json
 sys.path.insert(0,"/tmp/crypto-parity")
@@ -26,9 +27,10 @@ print(json.dumps({s:replay(data[s],signals[s],60,len(dates),.002) for s in data}
 `],{input:JSON.stringify(h),encoding:"utf8"});
 assert.equal(py.status,0,py.stderr);
 const expected=JSON.parse(py.stdout);
+const checked={};
 const dates=h.BTC.map(b=>b.time).filter(t=>daily.COINS.every(c=>h[c.symbol].some(b=>b.time===t)));
 for(const c of daily.COINS){
- const a=historicalTrades(h,c.symbol),b=expected[c.symbol];
+ const a=historicalTrades(h,c.symbol),b=expected[c.symbol];checked[c.symbol]=a;
  assert.equal(a.length,b.length,c.symbol+" count");
  for(let i=0;i<a.length;i++){
   assert.equal(a[i].side,b[i].side===1?"BUY":"SELL");
@@ -36,5 +38,7 @@ for(const c of daily.COINS){
   assert.equal(a[i].reason,b[i].reason);
   assert.ok(Math.abs(a[i].netPct-b[i].net*100)<1e-8);
  }
- console.log("ACTUAL DATA PARITY PASS",c.symbol,a.length);
+ console.log("ACTUAL DATA PARITY PASS",c.symbol,a.length,"BUY",a.filter(t=>t.side==="BUY").length,"SELL",a.filter(t=>t.side==="SELL").length,"last",a.at(-1)?.entryTime??null);
 }
+
+fs.writeFileSync("/tmp/crypto-parity/trades.json",JSON.stringify(checked));
