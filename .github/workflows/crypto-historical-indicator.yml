@@ -72,7 +72,15 @@ jobs:
             assert.ok(t,'No real-data '+side+' fixture');
             const levels=scope.getByRole('region',{name:'Selected historical trade levels'});
             await levels.getByText('Historical '+side+' · '+new Date(t.entryTime*1000).toISOString().slice(0,10)+' UTC · Closed simulation',{exact:true}).waitFor();
-            for(const [label,value] of [['Entry',t.entry],['Stop-loss',t.stop],['Target',t.target]])assert.ok(await levels.getByText(label+' 
+            for(const [label,value] of [['Entry',t.entry],['Stop-loss',t.stop],['Target',t.target]])assert.ok(await levels.getByText(label+' $+money(value),{exact:true}).isVisible());
+          }
+          async function checkCanvasLines(page,selector){
+            await page.waitForFunction(sel=>{
+              const canvases=[...document.querySelectorAll(sel)].filter(c=>c.getClientRects().length&&c.width>50&&c.height>20);
+              const colors=[[56,189,248],[248,113,113],[52,211,153]];
+              return canvases.some(c=>{const ctx=c.getContext('2d');if(!ctx)return false;const d=ctx.getImageData(0,0,c.width,c.height).data;return colors.every(rgb=>{let n=0;for(let i=0;i<d.length;i+=4){if(d[i]===rgb[0]&&d[i+1]===rgb[1]&&d[i+2]===rgb[2]&&d[i+3]===255)n++;if(n>=30)return true;}return false;});});
+            },selector,{timeout:10000});
+          }
           try{
             const anonymous=await browser.newPage();
             await anonymous.route('**/api/auth/session',r=>r.fulfill({status:401}));
@@ -118,73 +126,6 @@ jobs:
               await checkLevels(dialog,'SELL','BTC');
               await checkCanvasLines(page,'dialog[open] [role=img] canvas');
               console.log('HISTORICAL PRICE LINES PIXEL AND VALUE PASS',width);
-              const box=await dialog.boundingBox();
-              assert.ok(box&&box.width>=width-2&&box.height>=842);
-              await page.keyboard.press('Escape');
-              await dialog.waitFor({state:'hidden'});
-              assert.equal(await page.evaluate(()=>document.body.style.overflow),'');
-              await toggle.uncheck();
-              await page.getByRole('img',{name:'Interactive daily USD candlestick chart'}).locator('canvas').first().waitFor({state:'visible'});
-              await toggle.check();
-              await page.getByRole('button',{name:'Ethereum',exact:true}).click();
-              await page.getByRole('heading',{name:'Ethereum / USD'}).waitFor();
-              await page.getByRole('img',{name:'Historical simulated indicator candlestick chart'}).locator('canvas').first().waitFor({state:'visible'});
-              assert.equal(await page.getByText('Not available',{exact:true}).count(),4);
-              assert.deepEqual(errors,[]);
-              console.log('REAL DATA MARKER NAVIGATION PASS',width);
-              console.log('CUSTOMER CRYPTO PORTAL AND FULL SCREEN PASS',width);
-              await page.getByRole('button',{name:'Sign out',exact:true}).click();
-              await page.waitForURL('**/login');
-              await page.close();
-            }
-          }finally{await browser.close();}
-          JS
-+money(value),{exact:true}).isVisible());
-          }
-          async function checkCanvasLines(page,selector){
-            await page.waitForFunction(sel=>{
-              const canvases=[...document.querySelectorAll(sel)].filter(c=>c.getClientRects().length&&c.width>50&&c.height>20);
-              const colors=[[56,189,248],[248,113,113],[52,211,153]];
-              return canvases.some(c=>{const ctx=c.getContext('2d');if(!ctx)return false;const d=ctx.getImageData(0,0,c.width,c.height).data;return colors.every(rgb=>{let n=0;for(let i=0;i<d.length;i+=4){if(d[i]===rgb[0]&&d[i+1]===rgb[1]&&d[i+2]===rgb[2]&&d[i+3]===255)n++;if(n>=30)return true;}return false;});});
-            },selector,{timeout:10000});
-          }
-          try{
-            const anonymous=await browser.newPage();
-            await anonymous.route('**/api/auth/session',r=>r.fulfill({status:401}));
-            await anonymous.goto('http://localhost:3101/crypto');
-            await anonymous.getByRole('heading',{name:'Sign in to use AllSafe'}).waitFor();
-            assert.ok(anonymous.url().endsWith('/terminal/crypto'));
-            assert.equal(await anonymous.locator('canvas').count(),0);
-            assert.equal(await anonymous.getByRole('link',{name:'Go to sign in'}).getAttribute('href'),'/login?next=%2Fterminal%2Fcrypto');
-            await anonymous.close();
-            for(const width of [390,1366]){
-              const page=await browser.newPage({viewport:{width,height:844},locale:'en-IN'});
-              const errors=[];page.on('pageerror',e=>errors.push(e.message));
-              await page.route('**/api/auth/session',r=>r.request().method()==='DELETE'?r.fulfill({status:204}):r.fulfill({json:{access_token:'crypto-ci-active',expires_in:3600,user:{id:'fixture-crypto-user',email:'fixture@example.test'}}}));
-              await page.route('**/api/v1/**',r=>r.fulfill({json:r.request().url().endsWith('/auth/me')?{id:'fixture-crypto-user',email:'fixture@example.test',role:'user',status:'active'}:{warnings:[]},headers:{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'Authorization, Content-Type'}}));
-              await page.route('**/api/crypto-daily?symbol=*',async route=>{
-                assert.equal(route.request().headers().authorization,'Bearer crypto-ci-active');
-                const symbol=new URL(route.request().url()).searchParams.get('symbol');
-                const candles=histories[symbol];
-                await route.fulfill({json:{symbol,source:'CoinLore',interval:'1d',currency:'USD',candles}});
-              });
-              assert.equal((await page.goto(url,{waitUntil:'domcontentloaded'})).status(),200);
-              await page.getByRole('img',{name:'Historical simulated indicator candlestick chart'}).locator('canvas').first().waitFor({state:'visible'});
-              assert.ok(await page.getByRole('link',{name:'Cryptocurrency',exact:true}).isVisible());
-              const toggle=page.getByRole('checkbox',{name:'Show historical BUY/SELL markers'});
-              assert.ok(await toggle.isChecked());
-              await page.getByRole('heading',{name:/Last closed historical example/}).waitFor();
-              await page.getByRole('region',{name:'Historical BUY and SELL trades'}).waitFor();
-              const buy=page.getByRole('button',{name:'Last BUY',exact:true}),sell=page.getByRole('button',{name:'Last SELL',exact:true});
-              assert.ok(await buy.isEnabled()||await sell.isEnabled());
-              if(await buy.isEnabled())await buy.click();
-              if(await sell.isEnabled())await sell.click();
-              await page.getByRole('button',{name:'All history',exact:true}).click();
-              assert.ok(await page.getByText(/completed simulated trades/).isVisible());
-              await page.getByRole('button',{name:'Full screen',exact:true}).click();
-              const dialog=page.getByRole('dialog');
-              await dialog.locator('canvas').first().waitFor({state:'visible'});
-              assert.ok(await dialog.getByText('Not a current trading signal.',{exact:true}).isVisible());
               const box=await dialog.boundingBox();
               assert.ok(box&&box.width>=width-2&&box.height>=842);
               await page.keyboard.press('Escape');
