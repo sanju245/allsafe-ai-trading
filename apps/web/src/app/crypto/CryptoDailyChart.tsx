@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useRef,useState,useId} from "react";
-import {createChart,CandlestickSeries,ColorType,createSeriesMarkers,LineStyle,type IChartApi,type ISeriesApi,type IPriceLine,type UTCTimestamp} from "lightweight-charts";
+import {createChart,CandlestickSeries,ColorType,createSeriesMarkers,LineStyle,type AutoscaleInfo,type IChartApi,type ISeriesApi,type IPriceLine,type UTCTimestamp} from "lightweight-charts";
 import type {DailyCandle} from "./cryptoDaily";
 import type {HistoricalTrade} from "./cryptoHistorical";
 type ChartProps={candles:DailyCandle[];trades?:HistoricalTrade[];title?:string};
@@ -18,14 +18,14 @@ function ChartCanvas({candles,trades,expanded=false}:ChartProps&{expanded?:boole
     const levels=[{price:t.entry,color:"#38bdf8",title:"Historical "+t.side+" entry"},{price:t.stop,color:"#f87171",title:"Historical SL"},{price:t.target,color:"#34d399",title:"Historical target"}];
     lines.current=levels.map(level=>series.createPriceLine({...level,lineWidth:2,lineStyle:LineStyle.Solid,axisLabelVisible:true,lineVisible:true}));
     // Price lines are not guaranteed to participate in the library's default autoscale.
-    series.applyOptions({autoscaleInfoProvider:base=>{const info=base();if(!info)return info;return {...info,priceRange:{minValue:Math.min(info.priceRange.minValue,...levels.map(l=>l.price)),maxValue:Math.max(info.priceRange.maxValue,...levels.map(l=>l.price))}};}});
+    series.applyOptions({autoscaleInfoProvider:(base:()=>AutoscaleInfo|null)=>{const info=base();if(!info)return info;return {...info,priceRange:{minValue:Math.min(info.priceRange.minValue,...levels.map(l=>l.price)),maxValue:Math.max(info.priceRange.maxValue,...levels.map(l=>l.price))}};}});
     chart.priceScale("right").applyOptions({autoScale:true});
     chart.timeScale().setVisibleLogicalRange({from:Math.max(-1,i-18),to:Math.min(candles.length+1,i+18)});
     setSelected(t);
   }
   function allHistory(){
     const series=seriesRef.current;
-    if(series){for(const line of lines.current)series.removePriceLine(line);lines.current=[];series.applyOptions({autoscaleInfoProvider:base=>base()});}
+    if(series){for(const line of lines.current)series.removePriceLine(line);lines.current=[];series.applyOptions({autoscaleInfoProvider:(base:()=>AutoscaleInfo|null)=>base()});}
     setSelected(null);api.current?.timeScale().fitContent();
   }
   useEffect(()=>{
