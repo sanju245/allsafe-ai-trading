@@ -1,4 +1,4 @@
-// Commercial display data from CoinLore. Daily USD candles, never intraday or signal inputs.
+// Commercial display data from CoinLore. Daily USD candles for completed-day charts and indicators.
 export const COINS = [{symbol:"BTC",name:"Bitcoin"},{symbol:"ETH",name:"Ethereum"},{symbol:"BNB",name:"BNB"},{symbol:"XRP",name:"XRP"},{symbol:"SOL",name:"Solana"}] as const;
 export type Coin = typeof COINS[number]["symbol"];
 export const DAY=86400;

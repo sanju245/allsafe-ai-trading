@@ -10,7 +10,11 @@ const {CRYPTO_MARKETS,cryptoWidgetHtml}=mod.exports;
 test("five supported symbols and official widget branding",()=>{assert.equal(CRYPTO_MARKETS.length,5);for(const m of CRYPTO_MARKETS){const h=cryptoWidgetHtml(m.symbol);assert.ok(h.includes(m.symbol));assert.ok(h.includes("embed-widget-advanced-chart.js"));assert.ok(h.includes("Chart by TradingView"));}});
 test("reject arbitrary symbols and markup injection",()=>{for(const s of ["NSE:NIFTY","</script><script>alert(1)</script>","BTCUSDT"])assert.throws(()=>cryptoWidgetHtml(s));});
 test("no embedded external scripts; intraday charts link out",()=>{const s=read("../src/app/crypto/CryptoPublicChart.tsx");assert.doesNotMatch(s,/<iframe|srcDoc|<script/);assert.match(s,/Open intraday chart on TradingView/);});
-test("no public trade signal values or market-data extraction",()=>{const s=read("../src/app/terminal/crypto/page.tsx");assert.match(s,/SIGNALS UNDER VALIDATION/);assert.match(s,/Not available/);assert.doesNotMatch(s,/api\/crypto-market|fetch\(/);});
+test("the authenticated portal mounts the data-driven crypto chart and omits static signal placeholders",()=>{
+  const page=read("../src/app/terminal/crypto/page.tsx");
+  assert.match(page,/<DashboardAccessGate[^>]*>[\s\S]*<CryptoPublicChart \/>[\s\S]*<\/DashboardAccessGate>/);
+  assert.doesNotMatch(page,/Not available|api\/crypto-market|fetch\(/);
+});
 
 const daily={exports:{}};
 vm.runInNewContext(ts.transpileModule(read("../src/app/crypto/cryptoDaily.ts"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:daily.exports,module:daily});

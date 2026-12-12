@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useMemo,useState} from "react";
-import {COINS,type Coin} from "./cryptoDaily";
+import {COINS,type Coin,type DailyCandle} from "./cryptoDaily";
+import {CROSSOVER_MIN_DAYS,movingAverageCrossovers} from "./strategyComparison";
 import StrategyComparisonPanel from "./StrategyComparisonPanel";
 import CryptoDailyChart from "./CryptoDailyChart";
 import {useAuth} from "@/components/auth/AuthProvider";
@@ -11,10 +12,10 @@ export default function CryptoPublicChart(){
   const {session,signOut}=useAuth();
   const token=session?.access_token;
   const [symbol,setSymbol]=useState<Coin>("BTC");
-  const [history,setHistory]=useState<Partial<History>>({});
-  const [loading,setLoading]=useState(true);
+  const [history,setHistory]=useState<Partial<Record<Coin,DailyCandle[] | null>>>({});
   const [revision,retry]=useState(0);
-  const [show,setShow]=useState(true);
+  const [markers,setMarkers]=useState("daily");
+  const show = markers === "historical";
   const coin=COINS.find(c=>c.symbol===symbol)!;
   useEffect(()=>{
     if(!token)return;
@@ -22,18 +23,25 @@ export default function CryptoPublicChart(){
     async function refresh(){
       if(running||!alive)return;
       running=true;controller=new AbortController();
-      const signal=controller.signal,now=Date.now()/1000;
-      const results=await Promise.allSettled(COINS.map(async c=>{
-        const r=await fetch("/api/crypto-daily?symbol="+c.symbol,{signal,cache:"no-store",headers:{Authorization:"Bearer "+token}});
-        if(r.status===401||r.status===403){if(alive)void signOut();throw Error("Customer access denied");}
-        if(!r.ok)throw Error("Market data unavailable");
-        return [c.symbol,validateHistory(await r.json(),c.symbol,now,2)] as const;
+      const signal=controller.signal;
+      await Promise.all(COINS.map(async ({symbol}) => {
+        let candles: DailyCandle[] | null;
+        try {
+          const response = await fetch("/api/crypto-daily?symbol=" + symbol, {
+            signal, cache: "no-store", headers: {Authorization: "Bearer " + token},
+          });
+          if (response.status === 401 || response.status === 403) {
+            if (alive) void signOut();
+            return;
+          }
+          if (!response.ok) throw Error("Daily history unavailable");
+          candles = validateHistory(await response.json(), symbol, Date.now() / 1000, 2);
+        } catch {
+          candles = null;
+        }
+        if (alive) setHistory(prev => JSON.stringify(prev[symbol]) === JSON.stringify(candles)
+          ? prev : {...prev, [symbol]: candles});
       }));
-      if(alive){
-        const next=Object.fromEntries(results.flatMap(r=>r.status==="fulfilled"?[r.value]:[])) as Partial<History>;
-        setHistory(prev=>JSON.stringify(prev)===JSON.stringify(next)?prev:next);
-        setLoading(false);
-      }
       running=false;
     }
     void refresh();
@@ -43,6 +51,10 @@ export default function CryptoPublicChart(){
     return()=>{alive=false;controller?.abort();window.clearInterval(timer);document.removeEventListener("visibilitychange",onVisible);};
   },[revision,token,signOut]);
   const candles=history[symbol];
+  const loading = candles === undefined;
+  const crossovers = useMemo(() => movingAverageCrossovers(candles ?? []), [candles]);
+  const latest = crossovers.at(-1);
+  const lastBar = candles?.at(-1);
   const result=useMemo(()=>{
     if(!COINS.every(c=>history[c.symbol]&&history[c.symbol]!.length>60))return null;
     try{return historicalTrades(history as History,symbol);}catch{return null;}
@@ -58,20 +70,44 @@ export default function CryptoPublicChart(){
       <h2 className="text-lg font-bold">{coin.name} / USD</h2>
       <a href={"https://www.tradingview.com/symbols/"+symbol+"USDT/"} target="_blank" rel="noopener noreferrer" className="as-link text-sm">Open intraday chart on TradingView</a>
     </div>
-    <p role="status" className="mt-3 text-sm text-ui-muted">{loading?"Loading daily history…":candles?"Daily data available":"Daily chart unavailable — try again or open TradingView"}</p>
-    {candles?<><p className="mt-2 text-2xl font-bold">${fmt(candles.at(-1)!.close)}</p><p className="text-xs text-ui-muted">Last completed daily candle · {date(candles.at(-1)!.time)} UTC</p>
-      <div className="mt-4 rounded-lg border border-amber-600/50 p-3">
+    {lastBar && <><p className="mt-2 text-2xl font-bold">${fmt(lastBar.close)}</p><p className="text-xs text-ui-muted">Daily close · {date(lastBar.time)} UTC</p></>}
+    <section aria-labelledby="crypto-signals" className="as-inset mt-4 rounded-lg p-4">
+      <h3 id="crypto-signals" className="font-semibold">{symbol} daily BUY / SELL signal</h3>
+      <p className="mt-1 text-xs text-ui-muted">BUY marks the 20-day moving average crossing above the 50-day average. SELL marks a spot exit when it crosses back to or below it. Each marker uses a completed daily candle.</p>
+      <div role="status" className="mt-3 text-sm">
+        {loading ? "Loading daily candles…" : !candles || !lastBar ? "Signal unavailable. Daily candles could not be verified." :
+          candles.length < CROSSOVER_MIN_DAYS ? `Need ${CROSSOVER_MIN_DAYS} completed daily candles to confirm a crossover. ${candles.length} available.` :
+          latest ? <>
+            <p>Last confirmed crossover <strong className={"as-pill " + (latest.side === "BUY" ? "as-pill--green" : "as-pill--red")}>{latest.side}</strong> · {date(latest.time)} UTC · close ${fmt(latest.close)}</p>
+            {latest.time !== lastBar.time && <p className="mt-1 text-ui-muted">No new crossover on {date(lastBar.time)} UTC.</p>}
+          </> : "No crossover in the available daily history."}
+      </div>
+      {crossovers.length > 0 && <details className="mt-3 text-sm">
+        <summary className="cursor-pointer">Crossover history ({crossovers.length})</summary>
+        <ul className="mt-2 space-y-1">{crossovers.slice().reverse().map(event =>
+          <li key={event.time}>{date(event.time)} UTC · <strong>{event.side}</strong> · close ${fmt(event.close)}</li>
+        )}</ul>
+      </details>}
+    </section>
+    {candles ? <>
+      <label className="mt-4 flex flex-wrap items-center gap-2 text-sm">Chart markers
+        <select value={markers} onChange={e => setMarkers(e.target.value)} className="as-input w-auto">
+          <option value="daily">Daily BUY / SELL crossovers</option>
+          <option value="historical">Historical simulated trades</option>
+          <option value="none">None</option>
+        </select>
+      </label>
+      {show && <div className="mt-4 rounded-lg border border-amber-600/50 p-3">
         <p className="font-semibold text-sm">Experimental historical BUY / SELL indicators</p>
         <p className="mt-1 text-xs text-ui-muted">Closed simulations only. Strategy failed release criteria. These are not live signals or trading recommendations.</p>
-        <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={show} onChange={e=>setShow(e.target.checked)}/> Show historical BUY/SELL markers</label>
         {result===null?<p className="mt-2 text-sm" role="status">Historical markers unavailable — five aligned daily histories required.</p>:<p className="mt-2 text-sm" role="status">{result.length} completed simulated trades · {result.filter(t=>t.side==="BUY").length} BUY · {result.filter(t=>t.side==="SELL").length} SELL</p>}
         {last && result && overlayReturn !== undefined && <p className="mt-1 text-xs text-ui-muted">Compounded return on closed marker trades: {((overlayReturn - 1) * 100).toFixed(2)}% after modeled costs · {date(result[0].entryTime)} to {date(last.exitTime)} UTC.</p>}
-      </div>
-      <CryptoDailyChart key={symbol} candles={candles} trades={overlay} title={coin.name+" / USD"}/>
+      </div>}
+      <CryptoDailyChart key={symbol} candles={candles} trades={overlay} crossovers={markers === "daily" ? crossovers : undefined} title={coin.name+" / USD"}/>
       <StrategyComparisonPanel coin={symbol} candles={candles}/>
       {show&&last?<div className="as-inset mt-4 rounded-lg p-4"><h3 className="font-semibold">Last closed historical example — {last.side}</h3><p className="text-xs text-ui-muted">Entry {date(last.entryTime)} · Closed {date(last.exitTime)} · {last.reason} · Not a current signal</p><dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">{[["Simulated entry",last.entry],["Historical stop",last.stop],["Historical target",last.target],["Simulated exit",last.exit]].map(([label,v])=><div key={label}><dt className="text-xs text-ui-muted">{label}</dt><dd className="font-semibold">${fmt(Number(v))}</dd></div>)}</dl><p className="mt-2 text-xs text-ui-muted">Net simulated return at 20 bps cost: {last.netPct.toFixed(2)}%</p></div>:null}
       {show&&result?.length===0?<p className="mt-3 text-sm text-ui-muted">No completed historical setups for this coin.</p>:null}
-    </>:!loading?<button type="button" className="as-button mt-4" onClick={()=>{setLoading(true);retry(x=>x+1);}}>Retry daily chart</button>:null}
-    <p className="mt-3 text-xs text-ui-muted">Daily USD data provided by <a className="as-link" href="https://www.coinlore.com/cryptocurrency-data-api" target="_blank" rel="noopener noreferrer">CoinLore</a>. Not real-time or 15-minute candles. No exchange fills, funding or borrowing costs verified. No live trading signals.</p>
+    </>:!loading?<button type="button" className="as-button mt-4" onClick={()=>{setHistory(prev => ({...prev, [symbol]: undefined}));retry(x=>x+1);}}>Retry daily chart</button>:null}
+    <p className="mt-3 text-xs text-ui-muted">Daily USD data provided by <a className="as-link" href="https://www.coinlore.com/cryptocurrency-data-api" target="_blank" rel="noopener noreferrer">CoinLore</a>. Signals update after daily closes. Historical simulations use modeled fills and costs.</p>
   </section>;
 }

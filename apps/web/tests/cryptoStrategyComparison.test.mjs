@@ -87,3 +87,33 @@ test("selection depends only on earlier candles", () => {
   assert.equal(a.followUp.leaders[0], compareStrategies(prior).results[0].name);
   near(a.followUp.netPct, a.current.results.find(r => r.name === a.followUp.leaders[0]).netPct);
 });
+
+test("daily crossover arrows use the confirming candle, including the latest day, and never repeat a held state", () => {
+  const { movingAverageCrossovers } = mod.exports;
+  const candles = bars(i => i < 50 ? 100 : i < 65 ? 110 : 65);
+  const signals = movingAverageCrossovers(candles);
+  const expected = [];
+  const above = i => {
+    const sum = n => candles.slice(i - n + 1, i + 1).reduce((v, b) => v + b.close, 0);
+    return sum(20) * 50 > sum(50) * 20;
+  };
+  for (let i = 50; i < candles.length; i++) {
+    if (above(i) !== above(i - 1)) {
+      expected.push({time: candles[i].time, side: above(i) ? "BUY" : "SELL", close: candles[i].close});
+    }
+  }
+  assert.deepEqual(expected.map(e => e.side), ["BUY", "SELL"]);
+  assert.deepEqual(JSON.parse(JSON.stringify(signals)), expected);
+  for (const event of expected) {
+    const prefix = candles.filter(b => b.time <= event.time);
+    assert.equal(movingAverageCrossovers(prefix).at(-1).side, event.side);
+    assert.equal(movingAverageCrossovers(prefix).at(-1).time, event.time);
+  }
+});
+test("warmup, an already established trend and constant fractional closes generate no invented crossovers", () => {
+  const { movingAverageCrossovers } = mod.exports;
+  assert.equal(movingAverageCrossovers([]).length, 0);
+  assert.equal(movingAverageCrossovers(bars(i => 100 + i).slice(0, 50)).length, 0);
+  assert.equal(movingAverageCrossovers(bars(i => 100 + i)).length, 0);
+  assert.equal(movingAverageCrossovers(bars(() => 0.1)).length, 0);
+});
