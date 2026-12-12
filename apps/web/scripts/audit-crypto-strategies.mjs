@@ -18,7 +18,7 @@ function loadModule(name, imports = {}) {
 }
 
 const { historicalTrades } = loadModule("cryptoHistorical", { "./cryptoDaily": loadModule("cryptoDaily") });
-const { compareStrategies, REQUIRED_DAYS } = loadModule("strategyComparison");
+const { compareStrategies, compareConsecutivePeriods, REQUIRED_DAYS, SCORE_DAYS } = loadModule("strategyComparison");
 const root = "https://raw.githubusercontent.com/";
 const archive = root + "anirban5468/CryptoCurrency-Data-Analysis/555d24f381a84cca9e81d036ca1f908c300aa44e/Data/coin_";
 const bitstamp = root + "alessiostomeo/btc-cycle-data/b57f460fab1afb82705eb813cee2ef4afb1f6848/bitstamp/1day/BTCUSD_bitstamp_daily_2012-2026.csv";
@@ -37,13 +37,13 @@ function download(url, symbol, timeField) {
   });
 }
 
-function windowEnding(history, end) {
+function windowEnding(history, end, days = REQUIRED_DAYS) {
   const cutoff = Date.parse(end + "T00:00:00Z") / 1000;
   return Object.fromEntries(Object.entries(history).map(([symbol, history]) => {
-    const rows = history.filter(b => b.time <= cutoff).slice(-REQUIRED_DAYS);
-    assert.equal(rows.length, REQUIRED_DAYS);
+    const rows = history.filter(b => b.time <= cutoff).slice(-days);
+    assert.equal(rows.length, days);
     rows.forEach((b, i) => {
-      assert.equal(b.time, cutoff - (REQUIRED_DAYS - 1 - i) * 86400);
+      assert.equal(b.time, cutoff - (days - 1 - i) * 86400);
       assert.ok(Object.values(b).every(Number.isFinite) && b.volume >= 0 && b.low > 0 &&
         b.low <= Math.min(b.open, b.close) && b.high >= Math.max(b.open, b.close));
     });
@@ -54,15 +54,43 @@ function windowEnding(history, end) {
 const symbols = { BTC: "Bitcoin", ETH: "Ethereum", BNB: "BinanceCoin", XRP: "XRP", SOL: "Solana" };
 const early = Object.fromEntries(Object.entries(symbols).map(([s, name]) => [s, download(archive + name + ".csv", s, "date")]));
 const recent = { BTC: download(bitstamp, "BTC", "datetime_utc") };
-const output = [];
-for (const end of ["2020-12-31", "2021-03-31", "2021-06-30", "2025-12-31", "2026-03-31", "2026-06-30"]) {
-  const fiveMarkets = end < "2022";
-  const bars = windowEnding(fiveMarkets ? early : recent, end);
-  for (const [symbol, history] of Object.entries(bars)) {
-    const comparison = compareStrategies(history);
-    const markers = fiveMarkets ? historicalTrades(bars, symbol) : null;
-    output.push({ symbol, windowEnd: end, ...comparison, markerTrades: markers?.length ?? null,
-      markerNetPct: markers ? 100 * (markers.reduce((v, m) => v * (1 + m.netPct / 100), 1) - 1) : null });
+// Anchor the five-coin cohort after all five histories have 150 prior days.
+function walkForward(history, firstStart, cohort) {
+  const day = 86400;
+  const lastDay = Math.min(...Object.values(history).map(rows => rows.at(-1).time));
+  const rows = [];
+  for (let start = Date.parse(firstStart + "T00:00:00Z") / 1000; start + (SCORE_DAYS - 1) * day <= lastDay; start += SCORE_DAYS * day) {
+    const end = new Date((start + (SCORE_DAYS - 1) * day) * 1000).toISOString().slice(0, 10);
+    const windows = windowEnding(history, end, REQUIRED_DAYS + SCORE_DAYS);
+    for (const [symbol, bars] of Object.entries(windows)) {
+      const { current, previous, followUp } = compareConsecutivePeriods(bars);
+      assert.equal(previous.end + day, current.start);
+      assert.equal(current.start, start);
+      rows.push({ cohort, symbol, start: new Date(start * 1000).toISOString().slice(0, 10), end,
+        ...followUp, buyHoldPct: current.benchmark.netPct,
+        allRulesPct: current.results.reduce((sum, row) => sum + row.netPct, 0) / current.results.length });
+    }
   }
+  return rows;
 }
-console.log(JSON.stringify(output, null, 2));
+
+if (process.argv.includes("--walk-forward")) {
+  const report = [
+    ...walkForward(early, "2020-10-01", "Five-coin USD archive"),
+    ...walkForward(recent, "2018-01-01", "Bitstamp BTC/USD"),
+  ];
+  console.log(JSON.stringify(report, null, 2));
+} else {
+  const output = [];
+  for (const end of ["2020-12-31", "2021-03-31", "2021-06-30", "2025-12-31", "2026-03-31", "2026-06-30"]) {
+    const fiveMarkets = end < "2022";
+    const bars = windowEnding(fiveMarkets ? early : recent, end);
+    for (const [symbol, history] of Object.entries(bars)) {
+      const comparison = compareStrategies(history);
+      const markers = fiveMarkets ? historicalTrades(bars, symbol) : null;
+      output.push({ symbol, windowEnd: end, ...comparison, markerTrades: markers?.length ?? null,
+        markerNetPct: markers ? 100 * (markers.reduce((v, m) => v * (1 + m.netPct / 100), 1) - 1) : null });
+    }
+  }
+  console.log(JSON.stringify(output, null, 2));
+}

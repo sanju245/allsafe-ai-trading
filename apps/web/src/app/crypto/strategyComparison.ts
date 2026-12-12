@@ -96,3 +96,16 @@ export function compareStrategies(history: DailyCandle[]) {
   results.sort((a, b) => b.netPct - a.netPct || a.name.localeCompare(b.name));
   return { start: bars[WARMUP].time, end: bars.at(-1)!.time, results, benchmark: simulate(buyAndHold, bars, features) };
 }
+
+export function compareConsecutivePeriods(history: DailyCandle[]) {
+  const current = compareStrategies(history);
+  const previous = compareStrategies(history.slice(0, -SCORE_DAYS));
+  if (!previous || !current) return { current, previous, followUp: null };
+
+  // Select from the earlier period only. Treat floating-point noise as a tie.
+  const topReturn = previous.results[0].netPct;
+  const leaders = previous.results.filter(row => topReturn - row.netPct < 1e-9).map(row => row.name);
+  const selected = current.results.filter(row => leaders.includes(row.name));
+  const netPct = selected.reduce((sum, row) => sum + row.netPct, 0) / selected.length;
+  return { current, previous, followUp: { leaders, netPct, excessPoints: netPct - current.benchmark.netPct } };
+}

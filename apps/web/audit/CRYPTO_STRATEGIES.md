@@ -30,3 +30,18 @@ The five coins share historical market conditions, and the sample overweights th
 ## Reproduce
 
 From `apps/web`, run `node scripts/audit-crypto-strategies.mjs` to download the pinned public CSVs, validate each window and print the dates, per-market returns, trade counts, drawdowns, benchmark and original overlay results. Run `node --test tests/cryptoStrategyComparison.test.mjs` to exercise execution timing, fees, warmup, drawdown, zero-trade behavior and terminal liquidation. A separate pandas replay matched the return, drawdown and trade count for all 108 strategy and benchmark rows.
+
+## Did the previous winner beat holding in the next 90 days?
+
+On December 12, 2026, we replayed the five fixed rules in consecutive, non-overlapping 90-day evaluation periods. At each boundary we selected the rule with the highest net return over the preceding 90 days, then measured its return over the next 90. Each simulation started in cash and used the same 60-day warmup and per-side fees as the portal. Tied leaders received equal starting allocations. The passive benchmark bought the same coin at the first open and sold it at the final close of each evaluation period.
+
+| Historical sample | Evaluation dates (UTC) | Beat / matched / trailed holding | Median selected return | Median buy-and-hold return | Median paired difference |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Five coins, three periods each | 2020-10-01 to 2021-06-27 | 6 / 1 / 8 | +55.25% | +68.68% | −9.53 percentage points |
+| Bitstamp BTC/USD, 35 periods | 2018-01-01 to 2026-08-16 | 14 / 0 / 21 | −0.42% | +2.75% | −6.70 percentage points |
+
+The paired difference compares the two returns inside each period before taking the median. The prior winner lost as much as 36.67% in one Bitcoin evaluation period. In that longer Bitcoin sample it beat an equal split across all five rules in 17 of 35 periods. The five-coin observations share market conditions, and the BTC series overlaps some of their dates. The cohorts are reported separately.
+
+The portal shows the earlier leader's name, selection dates, and subsequent after-fee return alongside holding for each coin with at least 240 completed days. Rankings use full precision, with a tolerance of one billionth of a percentage point for ties. The comparison describes a historical selection rule. It provides no prospective trading record.
+
+From `apps/web`, run `node scripts/audit-crypto-strategies.mjs --walk-forward` to reproduce all 50 selections and their following-period returns from the pinned archives above. An independent pandas calculation matched each selection, its return, buy-and-hold, and the equal-weight benchmark.

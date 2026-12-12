@@ -59,3 +59,31 @@ test("oversold rules enter and exit on subsequent opens and equity captures loss
   }
   for (let i = 1; i < results.length; i++) assert.ok(results[i - 1].netPct >= results[i].netPct);
 });
+
+test("follow-up needs 240 candles and splits tied past leaders equally regardless of later rank", () => {
+  const { compareConsecutivePeriods } = mod.exports;
+  const prior = bars();
+  const future = bars(i => 100 + i).slice(0, 90).map((b, i) => ({ ...b, time: prior.at(-1).time + (i + 1) * 86400 }));
+  const history = [...prior, ...future];
+  assert.equal(compareConsecutivePeriods(history.slice(1)).followUp, null);
+  const { previous, current, followUp } = compareConsecutivePeriods(history);
+  assert.equal(previous.end + 86400, current.start);
+  assert.equal(followUp.leaders.length, 5);
+  assert.ok(current.results[0].netPct > current.results.at(-1).netPct);
+  near(followUp.netPct, current.results.reduce((s, r) => s + r.netPct, 0) / 5);
+  near(followUp.excessPoints, followUp.netPct - current.benchmark.netPct);
+});
+
+test("selection depends only on earlier candles", () => {
+  const { compareConsecutivePeriods } = mod.exports;
+  const prior = bars(i => 100 + i / 4 + Math.sin(i / 3) * 10);
+  const build = direction => prior.concat(bars(i => 150 + direction * i).slice(0, 90).map((b, i) => ({
+    ...b, time: prior.at(-1).time + (i + 1) * 86400,
+  })));
+  const a = compareConsecutivePeriods(build(1));
+  const b = compareConsecutivePeriods(build(-1));
+  assert.equal(a.followUp.leaders.length, 1);
+  assert.deepEqual(a.followUp.leaders, b.followUp.leaders);
+  assert.equal(a.followUp.leaders[0], compareStrategies(prior).results[0].name);
+  near(a.followUp.netPct, a.current.results.find(r => r.name === a.followUp.leaders[0]).netPct);
+});
