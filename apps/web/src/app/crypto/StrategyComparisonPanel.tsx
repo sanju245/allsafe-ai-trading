@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import type { Coin, DailyCandle } from "./cryptoDaily";
-import { compareStrategies, REQUIRED_DAYS, SCORE_DAYS } from "./strategyComparison";
+import { compareConsecutivePeriods, REQUIRED_DAYS } from "./strategyComparison";
 
 const day = (timestamp: number) => new Date(timestamp * 1000).toISOString().slice(0, 10);
 const percent = (value: number) => value.toLocaleString("en-US", {
@@ -8,8 +8,7 @@ const percent = (value: number) => value.toLocaleString("en-US", {
 }) + "%";
 
 export default function StrategyComparisonPanel({ coin, candles }: { coin: Coin; candles: DailyCandle[] }) {
-  const current = useMemo(() => compareStrategies(candles), [candles]);
-  const previous = useMemo(() => compareStrategies(candles.slice(0, -SCORE_DAYS)), [candles]);
+  const { current, previous, followUp } = useMemo(() => compareConsecutivePeriods(candles), [candles]);
   const previousScores = new Map(previous && [...previous.results, previous.benchmark].map(r => [r.name, r.netPct]));
   return <section aria-labelledby="strategy-comparison" className="as-inset my-5 rounded-lg p-4 sm:p-5">
     <h3 id="strategy-comparison" className="text-lg font-semibold">{coin} historical strategy scores</h3>
@@ -31,6 +30,11 @@ export default function StrategyComparisonPanel({ coin, candles }: { coin: Coin;
           </tr>)}</tbody>
         </table>
       </div>
+      {followUp && previous && <div className="mt-4 border-t border-ui-border pt-3">
+        <h4 className="font-semibold">How the prior leader performed</h4>
+        <p className="mt-1 text-sm text-ui-muted">{followUp.leaders.join(", ")} {followUp.leaders.length === 1 ? "ranked first" : "tied for first"} from {day(previous.start)} through {day(previous.end)}.
+          {" "}In the following 90 days, {followUp.leaders.length === 1 ? "the strategy" : "an equal split across those strategies"} returned <strong>{percent(followUp.netPct)}</strong>. Buy and hold returned {percent(current.benchmark.netPct)}.</p>
+      </div>}
       <details className="mt-4 text-sm text-ui-muted"><summary className="cursor-pointer font-medium text-ui-ink">Scoring method and entry rules</summary>
         <p className="mt-2">Each period starts in cash after 60 warmup days. A completed daily candle determines the position at the next open. Each rule can hold the coin or cash. The replay invests the full balance, charges 0.10% per side and closes any remaining position at the final close. Buy and hold uses the same dates and fees.</p>
         <p className="mt-2">Drawdown measures the largest peak-to-trough loss in daily closing equity. A zero-trade row held cash throughout. The prior column needs another 90 days of history. Slippage and taxes are excluded. Rankings describe past performance.</p>
