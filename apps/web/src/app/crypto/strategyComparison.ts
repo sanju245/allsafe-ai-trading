@@ -43,10 +43,33 @@ function dailyFeatures(bars: DailyCandle[]) {
   });
 }
 
+// The two sums can round differently even when all closes are identical.
+function aboveSlowAverage(day: Features) {
+  return day.sma20 - day.sma50 > 50 * Number.EPSILON * day.sma50;
+}
+
+export type DailyCrossover = { time: number; side: "BUY" | "SELL"; close: number };
+export const CROSSOVER_MIN_DAYS = 51;
+
+// A crossover needs two completed 50-day averages. The first observable
+// position is a baseline, so it never becomes an invented entry or exit.
+export function movingAverageCrossovers(candles: DailyCandle[]): DailyCrossover[] {
+  if (candles.length < CROSSOVER_MIN_DAYS) return [];
+  const features = dailyFeatures(candles);
+  const events: DailyCrossover[] = [];
+  for (let i = CROSSOVER_MIN_DAYS - 1; i < candles.length; i++) {
+    const above = aboveSlowAverage(features[i]);
+    if (above !== aboveSlowAverage(features[i - 1])) {
+      events.push({ time: candles[i].time, side: above ? "BUY" : "SELL", close: candles[i].close });
+    }
+  }
+  return events;
+}
+
 type Rule = { name: string; description: string; decide: (day: Features) => Decision };
 const rules: Rule[] = [
   { name: "Moving average", description: "Hold while the 20-day average exceeds the 50-day average.",
-    decide: d => d.sma20 > d.sma50 ? "enter" : "exit" },
+    decide: d => aboveSlowAverage(d) ? "enter" : "exit" },
   { name: "MACD", description: "Hold while the 12/26-day MACD exceeds its 9-day signal.",
     decide: d => d.macd > d.macdSignal ? "enter" : "exit" },
   { name: "Donchian breakout", description: "Enter above the prior 20-day high. Exit below the prior 10-day low.",
