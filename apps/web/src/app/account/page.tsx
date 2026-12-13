@@ -87,16 +87,16 @@ export default function AccountPage() {
         <div className="as-account-grid mt-6">
           <section aria-labelledby="account-details-title" className="as-panel p-5 sm:p-6">
             <h2 id="account-details-title" className="as-section-title">Account details</h2>
-            <dl className="mt-4 grid gap-4 text-sm">
-              <div>
+            <div className="mt-4 grid gap-4 text-sm">
+              <dl>
                 <dt className="text-xs text-ui-muted">Sign-in email</dt>
                 <dd className="mt-1 break-all font-medium text-ui-ink">{profile.email}</dd>
-              </div>
-              <div className="as-inset grid grid-cols-2 gap-3 p-3">
+              </dl>
+              <dl className="as-inset grid grid-cols-2 gap-3 p-3">
                 <div><dt className="text-xs text-ui-muted">Account role</dt><dd className="mt-1 capitalize text-ui-ink">{profile.role === "user" ? "Customer" : profile.role}</dd></div>
                 <div><dt className="text-xs text-ui-muted">Login status</dt><dd className={`as-pill mt-1 capitalize ${profile.status === "paused" ? "as-pill--amber" : "as-pill--green"}`}>{profile.status}</dd></div>
-              </div>
-            </dl>
+              </dl>
+            </div>
           </section>
           <section className="as-panel p-5 sm:p-6">
             {profile.status === "paused" ? (

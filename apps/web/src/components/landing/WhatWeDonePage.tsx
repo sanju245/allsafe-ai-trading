@@ -119,7 +119,7 @@ function WhatWeDonePage() {
       <header className="as-topbar sticky top-0 z-40">
         <nav
           aria-label="Primary navigation"
-          className="as-container flex min-h-18 items-center justify-between gap-3 py-3"
+          className="as-container flex min-h-18 flex-wrap items-center justify-between gap-3 py-3"
         >
           <BrandLink />
 

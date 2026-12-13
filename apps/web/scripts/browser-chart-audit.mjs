@@ -135,7 +135,7 @@ async function intercept(route) {
     const forwardsCredential = [request.url(), request.postData() ?? "", ...Object.values(request.headers())]
       .some((value) => fixtureCredentials.some((credential) =>
         value.includes(credential) || value.includes(encodeURIComponent(credential))));
-    const appResource = ["/", "/what-we-done", "/api/health", "/login", "/account", "/terminal", "/favicon.ico"].includes(pathname) ||
+    const appResource = ["/", "/what-we-done", "/api/health", "/login", "/account", "/terminal", "/terminal/crypto", "/favicon.ico"].includes(pathname) ||
       pathname.startsWith("/_next/") || /^\/chart\/(?:NIFTY50|BANKNIFTY)$/.test(pathname);
     if (forwardsCredential) requestErrors.push(new Error("A browser request tried to forward a fixture credential."));
     if (!forwardsCredential && requestOrigin === origin && appResource && ["GET", "HEAD"].includes(method)) {
@@ -235,6 +235,39 @@ async function assertFullChart(chart, title) {
   await chart.getByText("Signal confirmation checks", { exact: true }).waitFor();
   assert.equal(await chart.locator(".chart-badge").count(), 2, "Only confirmed events have badges.");
   await chart.locator(".chart-caption").getByText(/1 BUY · 1 SELL/).waitFor();
+}
+
+async function auditCryptoFullscreen(context) {
+  const page = await context.newPage();
+  try {
+    const day = 86400;
+    const today = Math.floor(Date.now() / (day * 1000));
+    const candles = Array.from({ length: 120 }, (_, i) => {
+      let close = 100;
+      if (i >= 90) close = 90;
+      else if (i >= 60) close = 120;
+      return { time: (today - 120 + i) * day, open: close, high: close + 1, low: close - 1, close, volume: 10 };
+    });
+    await page.route(`${origin}/api/crypto-daily?*`, async route => {
+      assert.equal(route.request().headers().authorization, `Bearer ${fixtureToken}`);
+      const symbol = new URL(route.request().url()).searchParams.get("symbol");
+      await route.fulfill({ json: { symbol, source: "CoinLore", interval: "1d", currency: "USD", candles } });
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/terminal/crypto");
+    const status = page.getByRole("region", { name: "BTC daily BUY / SELL signal" }).getByRole("status");
+    await status.getByText("SELL", { exact: true }).waitFor();
+    const summary = await status.innerText();
+    const open = page.getByRole("button", { name: "Full screen", exact: true });
+    await open.click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("group", { name: "Daily BUY and SELL crossover chart" }).waitFor();
+    assert.equal(await dialog.getByRole("status").innerText(), summary);
+    await dialog.getByRole("button", { name: "Exit full screen" }).click();
+    assert.equal(await open.evaluate(el => el === document.activeElement), true);
+  } finally {
+    await page.close();
+  }
 }
 
 async function audit(context) {
@@ -423,6 +456,8 @@ async function audit(context) {
     console.log("PASS: actual recorded broker candles, badge timestamps, crosshair alignment and closed-market status for both indices.");
   }
 
+  await auditCryptoFullscreen(context);
+  console.log("PASS: the crypto crossover side, date and price are visible in the full-screen chart.");
   const hasStoredToken = await nifty.evaluate((token) => [localStorage, sessionStorage].some((storage) =>
     Object.values(storage).some((value) => value.includes(token))), fixtureToken);
   assert.equal(hasStoredToken, false);

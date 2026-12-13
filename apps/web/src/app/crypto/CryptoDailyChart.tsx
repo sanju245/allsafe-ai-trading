@@ -3,7 +3,7 @@ import {useEffect,useRef,useState,useId} from "react";
 import {createChart,CandlestickSeries,ColorType,createSeriesMarkers,type UTCTimestamp} from "lightweight-charts";
 import type {DailyCandle} from "./cryptoDaily";
 import type {HistoricalTrade} from "./cryptoHistorical";
-import type {DailyCrossover} from "./strategyComparison";
+import {CROSSOVER_MIN_DAYS, type DailyCrossover} from "./strategyComparison";
 type ChartProps={candles:DailyCandle[];trades?:HistoricalTrade[];crossovers?:DailyCrossover[];title?:string};
 function ChartCanvas({candles,trades,crossovers,expanded=false}:ChartProps&{expanded?:boolean}){
   const host=useRef<HTMLDivElement>(null);
@@ -22,10 +22,26 @@ function ChartCanvas({candles,trades,crossovers,expanded=false}:ChartProps&{expa
     })));
     chart.timeScale().fitContent();return()=>chart.remove();
   },[candles,trades,crossovers]);
-  return <div ref={host} aria-label={crossovers?"Daily BUY and SELL crossover chart":trades?"Historical simulated indicator candlestick chart":"Interactive daily USD candlestick chart"} role="img" className={expanded?"h-full min-h-0 w-full overflow-hidden":"mt-4 h-[360px] w-full overflow-hidden rounded-lg sm:h-[460px]"}/>;
+  return <div ref={host} aria-label={crossovers?"Daily BUY and SELL crossover chart":trades?"Historical simulated indicator candlestick chart":"Interactive daily USD candlestick chart"} role="group" className={expanded?"h-full min-h-0 w-full overflow-hidden":"mt-4 h-[360px] w-full overflow-hidden rounded-lg sm:h-[460px]"}/>;
 }
 
 const fmt=(n:number)=>n.toLocaleString("en-US",{maximumFractionDigits:8});
+const utcDate = (time: number) => new Date(time * 1000).toISOString().slice(0, 10);
+
+export function DailyCrossoverStatus({candles, crossovers}: {candles: DailyCandle[]; crossovers: DailyCrossover[]}) {
+  if (candles.length < CROSSOVER_MIN_DAYS) {
+    return <>Need {CROSSOVER_MIN_DAYS} completed daily candles to confirm a crossover. {candles.length} available.</>;
+  }
+  const latest = crossovers.at(-1);
+  if (!latest) return <>No crossover in the available daily history.</>;
+
+  const lastBar = candles[candles.length - 1];
+  return <>
+    <p>Last confirmed crossover <strong className={"as-pill " + (latest.side === "BUY" ? "as-pill--green" : "as-pill--red")}>{latest.side}</strong> · {utcDate(latest.time)} UTC · close ${fmt(latest.close)}</p>
+    {latest.time !== lastBar.time && <p className="mt-1">No new crossover on {utcDate(lastBar.time)} UTC.</p>}
+  </>;
+}
+
 export default function CryptoDailyChart({candles,trades,crossovers,title="Cryptocurrency chart"}:ChartProps){
   const dialog=useRef<HTMLDialogElement>(null),opener=useRef<HTMLButtonElement>(null),closeButton=useRef<HTMLButtonElement>(null);
   const titleId=useId();
@@ -76,8 +92,11 @@ export default function CryptoDailyChart({candles,trades,crossovers,title="Crypt
       {expanded&&<div className="flex h-full min-h-0 flex-col overflow-hidden" style={{paddingTop:"env(safe-area-inset-top)",paddingRight:"env(safe-area-inset-right)",paddingBottom:"env(safe-area-inset-bottom)",paddingLeft:"env(safe-area-inset-left)"}}>
         <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-700 p-3">
           <div><h2 id={titleId} className="text-sm font-bold sm:text-lg">{title}</h2><p className="text-xs text-slate-300">{crossovers?"Daily BUY / SELL · 20/50 moving-average crossovers":trades?"Historical simulated trades only · Daily USD":"Daily USD · CoinLore · Not real-time"}</p></div>
-          <button ref={closeButton} type="button" className="as-button as-button--quiet" onClick={close}>Exit full screen</button>
+          <button ref={closeButton} type="button" className="as-button" onClick={close}>Exit full screen</button>
         </header>
+        {crossovers && <div role="status" className="shrink-0 border-b border-slate-700 px-3 py-2 text-sm">
+          <DailyCrossoverStatus candles={candles} crossovers={crossovers}/>
+        </div>}
         {trades&&<div className="shrink-0 border-b border-slate-700 px-3 py-2 text-xs text-slate-200">
           {last?<><p className="font-semibold">Last closed simulation · {last.side} · {new Date(last.exitTime*1000).toISOString().slice(0,10)} UTC</p>
             <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1"><span>Entry ${fmt(last.entry)}</span><span>Stop ${fmt(last.stop)}</span><span>Target ${fmt(last.target)}</span><span>Exit ${fmt(last.exit)}</span></div></>:<p>No completed historical trades.</p>}

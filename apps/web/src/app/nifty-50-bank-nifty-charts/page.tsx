@@ -13,7 +13,7 @@ export default function IndexChartGuide() {
     <main className="as-container mx-auto max-w-4xl space-y-8 py-12">
       <Link className="as-button as-button--quiet" href="/">← AllSafe AI Trading</Link>
       <header className="space-y-4">
-        <p className="text-sm text-slate-400">Market education · 7 December 2026</p>
+        <p className="text-sm text-ui-muted">Market education · 7 December 2026</p>
         <h1 className="text-3xl font-semibold sm:text-4xl">Nifty 50 and Bank Nifty candlestick charts</h1>
         <p>Use this guide to understand what each index represents, compare chart intervals and distinguish completed candles from a changing market quote. This is educational information, not a live price page or a trade recommendation.</p>
       </header>
@@ -47,7 +47,7 @@ export default function IndexChartGuide() {
             </tbody>
           </table>
         </div>
-        <p>Calculate the change as (close − open) ÷ open × 100. In this example the broader index rose while the banking index fell by the same percentage. This describes one interval, not the direction of the next candle. To compare full trading sessions, use the same reference point, such as each index's previous session close.</p>
+        <p>Calculate the change as (close − open) ÷ open × 100. In this example the broader index rose while the banking index fell by the same percentage. This describes one interval, not the direction of the next candle. To compare full trading sessions, use the same reference point, such as each index&apos;s previous session close.</p>
         <h3 className="text-xl font-semibold">A repeatable technical analysis checklist</h3>
         <ul className="list-disc space-y-2 pl-6">
           <li>Confirm the index, exchange session and timestamp. Compare like-for-like intervals.</li>
@@ -60,10 +60,10 @@ export default function IndexChartGuide() {
       <section className="as-panel space-y-4 p-6">
         <h2 className="text-2xl font-semibold">Frequently asked questions</h2>
         <h3 className="text-xl font-semibold">Is a Nifty 50 candlestick chart the same as a line chart?</h3>
-        <p>No. A typical line chart connects one value per interval, often the close. A candlestick also displays the open, high and low, revealing the interval's range.</p>
+        <p>No. A typical line chart connects one value per interval, often the close. A candlestick also displays the open, high and low, revealing the interval&apos;s range.</p>
         <h3 className="text-xl font-semibold">Why can Bank Nifty move differently from Nifty 50?</h3>
         <p>Bank Nifty concentrates on banking stocks, whereas Nifty 50 spans multiple sectors. Sector-specific developments and different constituent weights can produce different index movements.</p>
-        <h3 className="text-xl font-semibold">Does this public guide show today's live index prices?</h3>
+        <h3 className="text-xl font-semibold">Does this public guide show today&apos;s live index prices?</h3>
         <p>No. This page explains chart reading with hypothetical examples. Approved users can access the read-only terminal; check its displayed data timestamp and freshness before interpreting market information.</p>
       </section>
       <section className="as-panel space-y-4 p-6">

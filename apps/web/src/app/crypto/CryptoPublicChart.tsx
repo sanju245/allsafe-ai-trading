@@ -1,9 +1,9 @@
 "use client";
 import {useEffect,useMemo,useState} from "react";
 import {COINS,type Coin,type DailyCandle} from "./cryptoDaily";
-import {CROSSOVER_MIN_DAYS,movingAverageCrossovers} from "./strategyComparison";
+import {movingAverageCrossovers} from "./strategyComparison";
 import StrategyComparisonPanel from "./StrategyComparisonPanel";
-import CryptoDailyChart from "./CryptoDailyChart";
+import CryptoDailyChart, {DailyCrossoverStatus} from "./CryptoDailyChart";
 import {useAuth} from "@/components/auth/AuthProvider";
 import {historicalTrades,validateHistory,type History} from "./cryptoHistorical";
 const fmt=(v:number)=>v.toLocaleString("en-US",{maximumFractionDigits:8});
@@ -53,7 +53,6 @@ export default function CryptoPublicChart(){
   const candles=history[symbol];
   const loading = candles === undefined;
   const crossovers = useMemo(() => movingAverageCrossovers(candles ?? []), [candles]);
-  const latest = crossovers.at(-1);
   const lastBar = candles?.at(-1);
   const result=useMemo(()=>{
     if(!COINS.every(c=>history[c.symbol]&&history[c.symbol]!.length>60))return null;
@@ -76,11 +75,7 @@ export default function CryptoPublicChart(){
       <p className="mt-1 text-xs text-ui-muted">BUY marks the 20-day moving average crossing above the 50-day average. SELL marks a spot exit when it crosses back to or below it. Each marker uses a completed daily candle.</p>
       <div role="status" className="mt-3 text-sm">
         {loading ? "Loading daily candles…" : !candles || !lastBar ? "Signal unavailable. Daily candles could not be verified." :
-          candles.length < CROSSOVER_MIN_DAYS ? `Need ${CROSSOVER_MIN_DAYS} completed daily candles to confirm a crossover. ${candles.length} available.` :
-          latest ? <>
-            <p>Last confirmed crossover <strong className={"as-pill " + (latest.side === "BUY" ? "as-pill--green" : "as-pill--red")}>{latest.side}</strong> · {date(latest.time)} UTC · close ${fmt(latest.close)}</p>
-            {latest.time !== lastBar.time && <p className="mt-1 text-ui-muted">No new crossover on {date(lastBar.time)} UTC.</p>}
-          </> : "No crossover in the available daily history."}
+          <DailyCrossoverStatus candles={candles} crossovers={crossovers}/>}
       </div>
       {crossovers.length > 0 && <details className="mt-3 text-sm">
         <summary className="cursor-pointer">Crossover history ({crossovers.length})</summary>
