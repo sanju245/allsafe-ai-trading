@@ -65,7 +65,7 @@ body {
   outline: 2px solid var(--as-focus); outline-offset: 3px;
 }
 .as-link { color: var(--as-accent); text-underline-offset: 3px; }
-.as-link:hover { text-decoration: underline; }
+p .as-link, footer .as-link, .as-link:hover { text-decoration: underline; }
 .as-field { display: block; max-width: 100%; min-height: 2.75rem; border: 1px solid #b4c7b7; border-radius: .68rem; padding: .65rem .75rem; background: #fbfdf9; color: var(--as-ink); font-size: .875rem; }
 .as-field::placeholder { color: #61796c; }
 

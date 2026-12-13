@@ -13,7 +13,7 @@ export default function CandlestickGuide() {
     <main className="as-container mx-auto max-w-4xl space-y-8 py-12">
       <Link className="as-button as-button--quiet" href="/">← AllSafe AI Trading</Link>
       <header className="space-y-4">
-        <p className="text-sm text-slate-400">Market education · 7 December 2026</p>
+        <p className="text-sm text-ui-muted">Market education · 7 December 2026</p>
         <h1 className="text-3xl font-semibold sm:text-4xl">How to read candlestick charts</h1>
         <p>A candlestick condenses price movement over a selected interval into four numbers. Learn to interpret these values and avoid confusing an unfinished candle with a completed one.</p>
       </header>

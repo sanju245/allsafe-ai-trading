@@ -84,7 +84,7 @@ jobs:
               await page.getByRole('heading',{name:'Cryptocurrency markets',exact:true}).waitFor();
               await page.getByRole('button',{name:'Ethereum',exact:true}).click();
               await page.getByRole('heading',{name:'Ethereum / USD'}).waitFor();
-              await page.getByRole('img',{name:'Interactive daily USD candlestick chart'}).locator('canvas').first().waitFor({state:'visible'});
+              await page.getByRole('group',{name:'Interactive daily USD candlestick chart'}).locator('canvas').first().waitFor({state:'visible'});
               assert.ok(await page.getByText('Daily data available',{exact:true}).isVisible());
               await page.getByRole('button',{name:'Solana',exact:true}).click();
               await page.getByText('Daily chart unavailable — try again or open TradingView',{exact:true}).waitFor();

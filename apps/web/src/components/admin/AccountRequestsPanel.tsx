@@ -73,6 +73,14 @@ export default function AccountRequestsPanel({ accessToken, onApproved }: { acce
         accessToken, `${REQUEST_PATH}?offset=${offset}&limit=${PAGE_SIZE}&history=${showHistory}`,
       );
       if (sequence !== refreshSequence.current) return;
+      if (offset > 0 && Array.isArray(reply.requests) && reply.requests.length === 0) {
+        ++refreshSequence.current;
+        setError(null);
+        setRequests([]);
+        setHasMore(false);
+        setOffset(0);
+        return;
+      }
       setRequests(Array.isArray(reply.requests) ? reply.requests : []);
       setHasMore(Boolean(reply.has_more));
       setError(null);
@@ -119,7 +127,12 @@ export default function AccountRequestsPanel({ accessToken, onApproved }: { acce
       } else {
         const updated = await apiRequest<AccountRequest>(accessToken, `${path}/${action}`, "POST");
         const actionText = action === "approve" ? "Account approved" : action === "decline" ? "Account declined" : "Email retried";
-        setNotice(`${actionText}. ${updated.notification_status === "failed" ? "The decision email failed. Use Retry email." : "The decision email was sent."}`);
+        const emailNotice = {
+          sent: "The decision email was sent.",
+          failed: "The decision email failed. Use Retry email.",
+          pending: "The decision email is pending.",
+        };
+        setNotice(`${actionText}. ${emailNotice[updated.notification_status]}`);
         if (action === "approve") await onApproved();
       }
       await refresh();

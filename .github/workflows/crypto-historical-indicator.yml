@@ -85,7 +85,7 @@ jobs:
                 await route.fulfill({json:{symbol,source:'CoinLore',interval:'1d',currency:'USD',candles}});
               });
               assert.equal((await page.goto(url,{waitUntil:'domcontentloaded'})).status(),200);
-              await page.getByRole('img',{name:'Historical simulated indicator candlestick chart'}).locator('canvas').first().waitFor({state:'visible'});
+              await page.getByRole('group',{name:'Historical simulated indicator candlestick chart'}).locator('canvas').first().waitFor({state:'visible'});
               assert.ok(await page.getByRole('link',{name:'Cryptocurrency',exact:true}).isVisible());
               const toggle=page.getByRole('checkbox',{name:'Show historical BUY/SELL markers'});
               assert.ok(await toggle.isChecked());
@@ -101,11 +101,11 @@ jobs:
               await dialog.waitFor({state:'hidden'});
               assert.equal(await page.evaluate(()=>document.body.style.overflow),'');
               await toggle.uncheck();
-              await page.getByRole('img',{name:'Interactive daily USD candlestick chart'}).locator('canvas').first().waitFor({state:'visible'});
+              await page.getByRole('group',{name:'Interactive daily USD candlestick chart'}).locator('canvas').first().waitFor({state:'visible'});
               await toggle.check();
               await page.getByRole('button',{name:'Ethereum',exact:true}).click();
               await page.getByRole('heading',{name:'Ethereum / USD'}).waitFor();
-              await page.getByRole('img',{name:'Historical simulated indicator candlestick chart'}).locator('canvas').first().waitFor({state:'visible'});
+              await page.getByRole('group',{name:'Historical simulated indicator candlestick chart'}).locator('canvas').first().waitFor({state:'visible'});
               assert.equal(await page.getByText('Not available',{exact:true}).count(),4);
               console.log('CUSTOMER CRYPTO PORTAL AND FULL SCREEN PASS',width);
               await page.getByRole('button',{name:'Sign out',exact:true}).click();
