@@ -81,7 +81,7 @@ function LandingPage() {
           <nav aria-label="Primary navigation" className="as-nav-group landing-navigation">
             <Link href="/what-we-done" className="as-nav-link">How It Works</Link>
             <a href="#market-preview" className="as-nav-link">Preview</a>
-            <a href="#crypto-coming-soon" className="as-nav-link">Crypto</a>
+            <a href="#crypto-markets" className="as-nav-link">Crypto</a>
             <Link href="/ipo-gmp" className="as-nav-link">IPO GMP</Link>
             <a href="#contribute" className="as-nav-link">Contribute</a>
           </nav>
@@ -104,20 +104,21 @@ function LandingPage() {
                 <Link href="/what-we-done" className="as-link mt-3 inline-flex min-h-11 items-center text-sm font-semibold">Explore how the analysis works <span className="ml-2" aria-hidden="true">↗</span></Link>
               </div>
             </div>
-            <section id="crypto-coming-soon" aria-labelledby="crypto-coming-soon-title" className="as-panel my-6 scroll-mt-6 border border-amber-400/30 p-5 sm:p-7">
+            <section id="crypto-markets" aria-labelledby="crypto-markets-title" className="as-panel my-6 scroll-mt-6 border border-emerald-400/30 p-5 sm:p-7">
               <div className="flex flex-wrap items-center gap-3">
-                <p className="as-pill as-pill--amber">COMING SOON</p>
+                <p className="as-pill as-pill--green">AVAILABLE NOW</p>
                 <p className="as-kicker">CRYPTO MARKET · 24/7</p>
               </div>
-              <h2 id="crypto-coming-soon-title" className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">Cryptocurrency trading signals are coming to AllSafe</h2>
-              <p className="mt-3 max-w-3xl text-sm leading-relaxed text-ui-muted">We are developing 24/7 cryptocurrency market analysis with live market prices, indicator-based BUY and SELL entry price levels, stop-loss levels and targets.</p>
-              <ul aria-label="Planned cryptocurrency markets" className="mt-5 flex flex-wrap gap-2">
+              <h2 id="crypto-markets-title" className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">Cryptocurrency market analysis is now available</h2>
+              <p className="mt-3 max-w-3xl text-sm leading-relaxed text-ui-muted">Explore cryptocurrency markets, which operate 24/7, with daily price charts, BUY and SELL crossover signals, and historical strategy comparisons.</p>
+              <ul aria-label="Supported cryptocurrency markets" className="mt-5 flex flex-wrap gap-2">
                 {["Bitcoin (BTC)", "Ethereum (ETH)", "BNB", "XRP", "Solana (SOL)"].map((coin) => (
                   <li key={coin} className="as-inset rounded-lg px-3 py-2 text-sm font-semibold">{coin}</li>
                 ))}
               </ul>
-              <p className="mt-4 text-xs leading-relaxed text-ui-muted">Under development and historical validation. Crypto signals are not live yet. Planned features are subject to testing; no guaranteed returns or broker order execution.</p>
-              <p className="mt-4 text-sm font-medium text-ui-muted">Cryptocurrency charts are available in the customer portal after sign-in.</p>
+              <p className="mt-4 text-xs leading-relaxed text-ui-muted">Signals use completed daily candles; historical simulations are for educational analysis only. Prices may be delayed. No broker order execution or guaranteed returns.</p>
+              <p className="mt-4 text-sm font-medium text-ui-muted">Cryptocurrency charts and daily signals are available in the customer portal after sign-in.</p>
+              <Link href="/terminal/crypto" className="as-button as-button--primary mt-4 inline-flex">Explore Cryptocurrency</Link>
             </section>
             <section className="as-panel my-6 p-5 sm:p-7" aria-labelledby="ipo-gmp-title">
               <p className="as-kicker">PUBLIC IPO RESEARCH · NO LOGIN REQUIRED</p>
